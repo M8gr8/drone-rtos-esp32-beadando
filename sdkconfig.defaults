@@ -1,0 +1,21 @@
+# ESP32-WROOM-32: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# lwIP tcpip taszk a Core 0-n (alapból nincs affinitása -> a Core 1-en az IMU mellett is futhatna)
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+
+# tcpip taszk stack: 3072 -> 4096 B (5 perces mérésben min. szabad 1992 B volt; +1 KB biztonsági tartalék)
+CONFIG_LWIP_TCPIP_TASK_STACK_SIZE=4096
+
+# --- A bemutatott konfiguráció (Drone RTOS menü) ---
+# Bemutató mód (L/H/O/S: STRESS_LOW / STRESS_HIGH / STRESS_OFF / STATS) – a Kconfig-ban alapból KI
+CONFIG_DEMO_MODE=y
+# Tilt-demo (T, majd Y: a motorok a dőlésre reagálnak, max. 20%) – a Kconfig-ban alapból KI
+CONFIG_TILT_DEMO=y
+# Azonosított motorlábak (DEVLOG 25. lépés): M1 elöl-jobb, M2 hátul-jobb, M3 hátul-bal, M4 elöl-bal
+CONFIG_MOTOR_GPIO_1=15
+CONFIG_MOTOR_GPIO_2=13
+CONFIG_MOTOR_GPIO_3=12
+CONFIG_MOTOR_GPIO_4=14
+# A PID-szabályozó élesítése TILTVA (nincs akku / repülés)
+# CONFIG_MOTOR_ALLOW_ARM is not set

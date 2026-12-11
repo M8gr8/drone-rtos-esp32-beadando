@@ -1,0 +1,45 @@
+# --- Build kimenet (ESP-IDF) ---
+build/
+**/build/
+*.bin
+*.elf
+*.map
+*.o
+*.a
+
+# --- ESP-IDF konfiguráció ---
+# Az sdkconfig-ot szándékosan verziókezeljük (reprodukálható build),
+# csak a régi mentést zárjuk ki.
+sdkconfig.old
+
+# --- ESP-IDF komponenskezelő ---
+managed_components/
+dependencies.lock.bak
+
+# --- Eszközök / nyelvi szerverek ---
+.espressif/
+.cache/
+.clangd/
+compile_commands.json
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Operációs rendszer / szerkesztő szemét ---
+.DS_Store
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+*.log
+
+# --- Szerkesztő-beállítások (ESP-IDF projektsablon; a fejlesztes-teljes tagben megvannak) ---
+.vscode/
+.devcontainer/
+/.clangd
+
+# --- Nyers mérési adatok (csak az összesítők kerülnek a repóba) ---
+tools/*.jsonl
+tools/*_meta.json

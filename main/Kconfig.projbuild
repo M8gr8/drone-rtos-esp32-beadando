@@ -1,0 +1,133 @@
+menu "Drone RTOS"
+
+    config IMU_RATE_HZ
+        int "IMU mintavételi frekvencia (Hz)"
+        range 100 8000
+        default 500
+        help
+            A gptimer ennyiszer ébreszti másodpercenként az IMU taszkot.
+            Az MPU-6500 belső adatfrissítése 1 kHz (DLPF 41 Hz), ennél gyorsabb
+            olvasásnál ugyanaz a minta ismétlődik, ez csak időzítés-teszthez hasznos.
+
+    config TILT_DEMO
+        bool "Tilt-demo: dőlésre reagáló motorok (MOTOROK FOROGNAK, max. 20%), élesítés a laptopról"
+        default n
+        help
+            Bemutató, NEM szabályozás: vízszintesben minden motor 0, 5° holtsáv fölött a lesüllyedő sarok
+            motorjai a dőléssel arányosan pörögnek fel (max. 20%). Élesítés: laptopon T, majd Y (csak
+            nyugalomban, vízszintesen). DISARM: bármely billentyű, 300 ms laptop-parancs kiesés, > 60°, 30 s,
+            IMU-kiesés, a fő szabályozó vészleállítása, újraindítás. Külön kimeneti út a motor driverben; a
+            PID élesítése (MOTOR_ALLOW_ARM) ettől függetlenül tiltva marad. Forgatókönyv: docs/tilt_demo.md.
+
+    config DEMO_MODE
+        bool "Bemutató mód: STRESS_LOW / STRESS_HIGH / STRESS_OFF parancsok"
+        default n
+        help
+            Stressz-taszk a Core 1-en, a telemetria (UDP) vagy a soros konzol parancsára.
+            STRESS_LOW: prio 10 (az IMU és a feldolgozó alatt) -> az IMU időzítése nem változik.
+            STRESS_HIGH: prio 21 (az IMU fölött), 1,5 ms-os blokkok -> az IMU késik, a LED gyorsan villog.
+            STRESS_OFF: leállítás. Bármelyik mód 10 s után magától leáll. Forgatókönyv: docs/bemutato.md.
+
+    menu "CPU statisztika (sysmon)"
+
+        config SYSMON_ENABLE
+            bool "Taszkonkénti CPU-terhelés és stack-statisztika"
+            default y
+            select FREERTOS_GENERATE_RUN_TIME_STATS
+            help
+                Alacsony prioritású taszk (Core 0, prio 1), amely ritkán lekérdezi a taszkok futásidő-számlálóit
+                és a stack high water markot. Bekapcsolja a FreeRTOS run time stats-ot (minden taszkváltáskor
+                egy esp_timer olvasás; mérve: +2 µs ISR->taszk latencia). LIGHT módszer: taszkonként rövid
+                zár, az IMU-ra mért hatás <= ±15 µs. FIGYELEM: a "select" miatt kikapcsoláskor a
+                FREERTOS_GENERATE_RUN_TIME_STATS és FREERTOS_USE_TRACE_FACILITY y marad az sdkconfig-ban,
+                a többletköltség megszüntetéséhez ezeket is kapcsold ki (Component config -> FreeRTOS).
+
+        config SYSMON_PERIOD_S
+            int "Lekérdezés periódusa (s), 0 = csak kérésre (telemetria STATS parancs)"
+            depends on SYSMON_ENABLE
+            range 0 3600
+            default 10
+
+    endmenu
+
+    menu "Telemetria (Wi-Fi SoftAP + UDP)"
+
+        config TELEM_ENABLE
+            bool "Wi-Fi telemetria engedélyezése"
+            default y
+            help
+                Kikapcsolva a Wi-Fi el sem indul (összehasonlító méréshez is hasznos).
+                Az IMU és a soros kiírás mindkét esetben működik.
+
+        config TELEM_WIFI_SSID
+            string "SoftAP SSID"
+            depends on TELEM_ENABLE
+            default "drone_rtos"
+
+        config TELEM_WIFI_PASSWORD
+            string "SoftAP jelszó (WPA2, min. 8 karakter; üres = nyílt hálózat)"
+            depends on TELEM_ENABLE
+            default "drone1234"
+
+        config TELEM_WIFI_CHANNEL
+            int "Wi-Fi csatorna"
+            depends on TELEM_ENABLE
+            range 1 13
+            default 6
+
+        config TELEM_UDP_PORT
+            int "UDP port (a drónon és a laptopon is)"
+            depends on TELEM_ENABLE
+            range 1024 65535
+            default 5005
+
+        config TELEM_RATE_HZ
+            int "Dőlésszög küldési frekvencia (Hz)"
+            depends on TELEM_ENABLE
+            range 1 100
+            default 50
+            help
+                A periódus FreeRTOS tickre kerekítve (CONFIG_FREERTOS_HZ=100 -> 10 ms lépés),
+                ezért a 100 osztói (1, 2, 4, 5, 10, 20, 25, 50, 100) adnak pontos frekvenciát.
+
+    endmenu
+
+    menu "Motorok (LEDC PWM)"
+
+        config MOTOR_GPIO_1
+            int "M1 (elöl-jobb) gate GPIO, -1 = nincs hozzárendelve (azonosítva: GPIO15)"
+            range -1 39
+            default -1
+        config MOTOR_GPIO_2
+            int "M2 (hátul-jobb) gate GPIO, -1 = nincs hozzárendelve (azonosítva: GPIO13)"
+            range -1 39
+            default -1
+        config MOTOR_GPIO_3
+            int "M3 (hátul-bal) gate GPIO, -1 = nincs hozzárendelve (azonosítva: GPIO12)"
+            range -1 39
+            default -1
+        config MOTOR_GPIO_4
+            int "M4 (elöl-bal) gate GPIO, -1 = nincs hozzárendelve (azonosítva: GPIO14)"
+            range -1 39
+            default -1
+            help
+                Amíg nincs mind a 4 láb érvényesen megadva, a motor driver "száraz" módban fut:
+                egyetlen GPIO-t sem konfigurál, csak a parancsolt kitöltéseket tárolja.
+
+        config MOTOR_PWM_FREQ_HZ
+            int "PWM frekvencia (Hz)"
+            range 1000 40000
+            default 20000
+            help
+                Coreless motorokhoz a hallható tartomány fölött (~20 kHz). 10 bites felbontás.
+
+        config MOTOR_ALLOW_ARM
+            bool "Élesítés (ARMED) engedélyezése - CSAK akkuval, propeller nélküli teszt után!"
+            default n
+            help
+                Kikapcsolva a motor_arm() mindig elutasít, így a motorok semmilyen hiba esetén
+                sem kaphatnak nem nulla kitöltést.
+
+    endmenu
+
+endmenu
