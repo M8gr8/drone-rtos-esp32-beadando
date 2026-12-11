@@ -1,0 +1,29 @@
+flowchart LR
+    subgraph M["app_main (indítási sorrend)"]
+        direction TB
+        A(["reset"]) --> B["motor_init<br/>minden kimenet 0, ARMED KI"]
+        B --> C["SPI + MPU-6500 init<br/>WHO_AM_I ellenőrzés"]
+        C --> D["queue, naplózó taszk,<br/>telemetria-postaládák"]
+        D --> E["tilt-demo:<br/>DISARMED + őr"]
+        E --> F["proc → imu (timer start)<br/>→ led"]
+        F --> G["telem, sysmon, demo"]
+        G --> K(["fut"])
+        C -->|"hiba"| R(["abort → újraindulás<br/>a motorok 0-n maradnak"])
+        D -->|"hiba"| R
+        F -->|"hiba"| R
+        G -->|"hiba"| G2["naplóz,<br/>folytatás nélküle"]
+        G2 --> K
+    end
+    subgraph P["proc taszk (Core 1)"]
+        direction TB
+        P1["gyro-kalibráció<br/>1000 minta"] -->|"mozgás"| P3["újra, max. 3×"]
+        P3 --> P1
+        P1 --> P2["queue ürítése<br/>→ szabályozás indul"]
+    end
+    subgraph T["telem taszk (Core 0)"]
+        direction TB
+        W["Wi-Fi SoftAP,<br/>UDP socket"] -->|"hiba"| W2["a telemetria kilép,<br/>minden más fut"]
+        W --> W3["50 Hz küldés"]
+    end
+    M -.->|"proc indítása"| P
+    M -.->|"telem indítása"| T

@@ -1,0 +1,23 @@
+flowchart LR
+    subgraph A["gptimer ISR + imu taszk (Core 1, prio 20)"]
+        direction TB
+        T0(["gptimer alarm"]) --> T1["ISR: időbélyeg,<br/>vTaskNotifyGiveFromISR"]
+        T1 --> I1["ulTaskNotifyTake<br/>(érték > 1 → missed++)"]
+        I1 --> I2["SPI 14 B burst, 10 MHz"]
+        I2 --> I3["xQueueSend, 0 timeout"]
+        I2 -->|"SPI hiba"| E1["spierr++,<br/>minta eldobva"]
+        I3 -->|"tele"| E2["drops++,<br/>az IMU nem vár"]
+    end
+    subgraph B["proc taszk (Core 1, prio 15)"]
+        direction TB
+        P0["xQueueReceive<br/>timeout 20 ms + 1 tick"] --> P1["komplementer szűrő"]
+        P1 --> P2["mailbox → telemetria"]
+        P2 --> C1{"minta kora > 20 ms?<br/>dőlés > 60°?"}
+        C1 -->|"nem"| C2["PID → keverő → motor_set<br/>(ARMED nélkül 0)"]
+        C1 -->|"igen"| S["vészleállítás<br/>motor_disarm"]
+        P0 -->|"timeout"| S
+        C2 --> TD["tilt-demo lépés"]
+        S --> TD
+        TD --> O["10 Hz: állapot → napló, telemetria<br/>1 Hz: időzítési összesítő"]
+    end
+    A ==>|"queue 256<br/>(érték szerinti másolat)"| B

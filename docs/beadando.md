@@ -72,44 +72,7 @@ vannak; ezek a Core 1-en gyakorlatilag nem futnak.
 
 Az éleken a használt szinkronizációs eszköz áll; szaggatott nyíl: közös állapot elérése.
 
-```mermaid
-flowchart LR
-    subgraph C1["Core 1 – valós idejű lánc"]
-        ISR(["gptimer ISR<br/>2000 µs"])
-        IMU["imu<br/>prio 20"]
-        PROC["proc<br/>prio 15"]
-        STRESS["stress<br/>prio 10 / 21"]
-    end
-    subgraph C0["Core 0 – kommunikáció, megfigyelés"]
-        TELEM["telem<br/>prio 4"]
-        LOG["log<br/>prio 2"]
-        LED["led<br/>prio 1"]
-        SYSMON["sysmon<br/>prio 1"]
-        WD(["tilt-demo őr<br/>esp_timer 20 ms"])
-    end
-    MOTOR[("motor driver<br/>LEDC 20 kHz")]
-    TDS[("tilt-demo állapot")]
-    STATS[("IMU statisztika")]
-    LAPTOP{{"laptop<br/>telemetry_plot.py"}}
-    UART{{"soros konzol"}}
-
-    ISR -->|"task notification<br/>+ atomic időbélyeg"| IMU
-    IMU -->|"queue 256<br/>0 timeout"| PROC
-    IMU -.->|"spinlock"| STATS
-    STATS -.->|"spinlock"| PROC
-    STATS -.->|"spinlock"| LED
-    PROC -->|"mailbox<br/>overwrite / peek"| TELEM
-    PROC -->|"queue 16<br/>0 timeout"| LOG
-    PROC -.->|"mutex + atomic ARMED"| MOTOR
-    PROC -.->|"spinlock"| TDS
-    TELEM -.->|"spinlock"| TDS
-    WD -.->|"spinlock"| TDS
-    WD -.->|"motor_disarm"| MOTOR
-    TELEM -->|"task notification"| SYSMON
-    TELEM -->|"task notification"| STRESS
-    TELEM <-->|"UDP"| LAPTOP
-    LOG --> UART
-```
+![1. ábra – architektúra: magok, taszkok, prioritások és szinkronizációs eszközök](img/abra1.svg)
 
 ### 3.3 Szinkronizációs eszközök
 
@@ -136,25 +99,7 @@ gépi szó).
 
 ### 4.1 Indítás
 
-```mermaid
-flowchart TD
-    A(["reset"]) --> B["motor_init<br/>minden kimenet 0, ARMED KI"]
-    B --> C["SPI + MPU-6500 init<br/>WHO_AM_I ellenőrzés"]
-    C -->|"hiba"| R(["abort → újraindulás<br/>a motorok 0-n maradnak"])
-    C --> D["queue, naplózó taszk,<br/>telemetria-postaládák"]
-    D -->|"hiba"| R
-    D --> E["tilt-demo: DISARMED + őr"]
-    E --> F["proc (Core 1) → imu (Core 1, timer start) → led"]
-    F -->|"hiba"| R
-    F --> G["telem, sysmon, demo"]
-    G -->|"hiba"| G2["naplóz, folytatás nélküle"]
-    G --> K(["fut"])
-    G2 --> K
-    F -.-> P["proc: gyro-kalibráció 1000 mintán<br/>mozgás esetén max. 3× újra"]
-    P --> P2["queue ürítése → szabályozás indul"]
-    G -.-> W["telem: Wi-Fi SoftAP"]
-    W -->|"hiba"| W2["a telemetria kilép,<br/>minden más fut"]
-```
+![2. ábra – indítás és hibaágai](img/abra2.svg)
 
 A `motor_init()` az **első** lépés, így bármely későbbi hiba és újraindulás idején a kimenetek már definiáltan
 0-n vannak. A hálózat, a CPU-statisztika és a bemutató mód nem kritikus: ha nem indulnak, a valós idejű lánc fut
@@ -162,32 +107,14 @@ tovább. A kalibráció végén a queue ürítése eldobja a közben felgyűlt e
 
 ### 4.2 Egy minta útja
 
-```mermaid
-flowchart TD
-    T0(["gptimer alarm, Core 1"]) --> T1["ISR: időbélyeg,<br/>vTaskNotifyGiveFromISR"]
-    T1 --> I1["imu: ulTaskNotifyTake<br/>(érték > 1 → missed++)"]
-    I1 --> I2["SPI 14 B burst, 10 MHz"]
-    I2 -->|"SPI hiba"| E1["spierr++, minta eldobva"]
-    I2 --> I3["xQueueSend, 0 timeout"]
-    I3 -->|"tele"| E2["drops++, az IMU nem vár"]
-    I3 --> P0["proc: xQueueReceive<br/>timeout 20 ms + 1 tick"]
-    P0 -->|"timeout"| S["vészleállítás<br/>motor_disarm"]
-    P0 --> P1["komplementer szűrő"]
-    P1 --> P2["mailbox → telemetria"]
-    P2 --> C1{"minta kora > 20 ms?<br/>dőlés > 60°?"}
-    C1 -->|"igen"| S
-    C1 -->|"nem"| C2["PID → keverő → motor_set<br/>(ARMED nélkül 0)"]
-    S --> TD["tilt-demo lépés"]
-    C2 --> TD
-    TD --> O["10 Hz: állapot a naplóba és a telemetriába<br/>1 Hz: időzítési összesítő"]
-```
+![3. ábra – egy minta útja a megszakítástól a szabályozóig](img/abra3.svg)
 
 A gptimer 2000 µs-onként megszakítást kér a Core 1-en. Az ISR eltárolja az időbélyeget és jelez az IMU
-taszknak, amely ~13 µs múlva fut. A taszk egyetlen 14 bájtos SPI-burstben (10 MHz, ~40 µs) kiolvassa a
+taszknak, amely ≈13 µs múlva fut. A taszk egyetlen 14 bájtos SPI-burstben (10 MHz, ≈40 µs) kiolvassa a
 gyorsulást és a szögsebességet, frissíti az időzítési statisztikát, és a mintát 0 timeouttal a queue-ba teszi.
-A feldolgozó a komplementer szűrővel (α = 0,98, τ ≈ 0,1 s; ~6 µs) frissíti a dőlésszöget, a mailboxba teszi,
+A feldolgozó a komplementer szűrővel (α = 0,98, τ ≈ 0,1 s; ≈6 µs) frissíti a dőlésszöget, a mailboxba teszi,
 majd a szabályozó **először a biztonsági feltételeket** nézi (minta kora, dőlés), és csak utána számol PID-et és
-keverőt (~4 µs). A megszakítástól a szabályozóig mért legrosszabb késés **130 µs** volt; a vészleállítás határa
+keverőt (≈4 µs). A megszakítástól a szabályozóig mért legrosszabb késés **130 µs** volt; a vészleállítás határa
 20 000 µs.
 
 A szabályozó: tengelyenkénti PID (alapjel 0°, a D-tag a mért szögsebességből, anti-windup), quad-X keverő
@@ -202,8 +129,8 @@ A laptopon futó grafikon (`tools/telemetry_plot.py`) ablakában billentyűkkel:
 
 | billentyű | parancs | mit mutat |
 |---|---|---|
-| **L** | `STRESS_LOW` | terhelő taszk a Core 1-en prio 10-en (~90%): az IMU jitter **nem változik** (±12–21 µs), mert a magasabb prioritású taszkok azonnal megelőzik |
-| **H** | `STRESS_HIGH` | 1,5 ms-os blokkok prio 21-en (az IMU fölött): a jitter ~1500 µs-ra nő, a LED 5 Hz-re vált, de minta nem vész el, és a vészleállítás is működik |
+| **L** | `STRESS_LOW` | terhelő taszk a Core 1-en prio 10-en (≈90%): az IMU jitter **nem változik** (±12–21 µs), mert a magasabb prioritású taszkok azonnal megelőzik |
+| **H** | `STRESS_HIGH` | 1,5 ms-os blokkok prio 21-en (az IMU fölött): a jitter ≈1500 µs-ra nő, a LED 5 Hz-re vált, de minta nem vész el, és a vészleállítás is működik |
 | **O** | `STRESS_OFF` | leállítás (10 s után magától is leáll) |
 | **S** | `STATS` | azonnali CPU-táblázat taszkonként |
 
@@ -232,7 +159,7 @@ holtsáv, 30°-nál 20%, **felső korlát 20%**, amelyet a motor driver külön 
 | IMU periódus-eltérés: Wi-Fi KI / SoftAP / SoftAP + kliens + telemetria | ±1 / ±23 / ±46 µs |
 | ISR → taszk latencia átlag / max (teljes terhelés) | 13 / 59 µs |
 | Elveszett tick, eldobott minta, SPI hiba | 0 minden mérésben |
-| Szűrő / PID + keverő ideje mintánként | ~6 / ~4 µs |
+| Szűrő / PID + keverő ideje mintánként | ≈6 / ≈4 µs |
 | Szögzaj szűrve / csak gyorsulásból | 0,015° / 0,065° |
 | Sodródás 60 s alatt | < 0,02° |
 | Vészleállítás reakciója IMU-kiesésre | 28,6 ms (határ 20–30 ms) |
@@ -263,8 +190,8 @@ visszacsatlakozásával. Mérőszkript: `tools/meres_5perc.py` (soros napló és
   futó feldolgozót 20–30 ms-ra kiszorították. A naplózás javítása után nem volt vészleállítás, de a szabályozólépés
   még 15,4 ms-ot is késett (a 20 ms-os határ közelében).
 - A feldolgozó **Core 1-re költözésével** a legrosszabb idő 51 µs-ra, a minta kora 130 µs-ra csökkent, ami
-  ~150-szeres tartalék a vészleállítás határáig. Ezért ez lett a végleges felosztás.
-- A terhelés mindkét magon alacsony (Core 0 ~23%, Core 1 ~6%); minden saját taszkban ≥ 1,9 KB stack-tartalék van.
+  ≈150-szeres tartalék a vészleállítás határáig. Ezért ez lett a végleges felosztás.
+- A terhelés mindkét magon alacsony (Core 0 ≈23%, Core 1 ≈6%); minden saját taszkban ≥ 1,9 KB stack-tartalék van.
 
 ## 7. Biztonság
 
@@ -301,15 +228,15 @@ visszacsatlakozásával. Mérőszkript: `tools/meres_5perc.py` (soros napló és
 
 | # | jelenség | ok | javítás |
 |---|---|---|---|
-| 1 | Az első IMU-periódus 422 µs-os | az indulási naplóüzenet a timer indítása *után* íródott ki, és ~1,6 ms-ig blokkolt | előbb napló, utána timer-indítás |
+| 1 | Az első IMU-periódus 422 µs-os | az indulási naplóüzenet a timer indítása *után* íródott ki, és ≈1,6 ms-ig blokkolt | előbb napló, utána timer-indítás |
 | 2 | ±3–6 µs-os időszakos jitter | a FreeRTOS tick-megszakítás ütközik a timer-megszakítással (azonos szint) | fázis-sweeppel igazolva; 0,3% → elfogadva, a javítás módja dokumentálva |
 | 3 | A diagnosztikai lekérdezések 250–880 µs-ra késleltették a Core 1-et | az `esp_intr_dump` / `uxTaskGetSystemState` a Core 0-n fogja a globális kernel zárat | futásidőben ilyen hívás nem fut; a CPU-statisztika rövid zárakkal készül (#7) |
-| 4 | 68 eldobott minta a Wi-Fi indításakor | a PHY kalibráció ~260 ms-ra kiszorította a (Core 0-s) feldolgozót, a 64 elemes queue betelt | queue 256 elem (512 ms) |
+| 4 | 68 eldobott minta a Wi-Fi indításakor | a PHY kalibráció ≈260 ms-ra kiszorította a (Core 0-s) feldolgozót, a 64 elemes queue betelt | queue 256 elem (512 ms) |
 | 5 | A LED Wi-Fi mellett folyamatosan hibát jelzett | a 2 µs-os hibaküszöb túl szigorú | hibaküszöb 100 µs, hibainjektálással ellenőrizve |
-| 6 | 20 s alatt 792 hamis STALE vészleállítás | a 115200 baud-os konzol szinkron: egy 200 karakteres sor ~17 ms-ig blokkolta a feldolgozót | külön, alacsony prioritású naplózó taszk, 0 timeoutos queue-val |
-| 7 | Vészleállítás alatt a szabályozólépés ~390 µs | az indokszöveget minden mintán formázta | szöveg csak állapotváltáskor (utána max 40 µs) |
+| 6 | 20 s alatt 792 hamis STALE vészleállítás | a 115200 baud-os konzol szinkron: egy 200 karakteres sor ≈17 ms-ig blokkolta a feldolgozót | külön, alacsony prioritású naplózó taszk, 0 timeoutos queue-val |
+| 7 | Vészleállítás alatt a szabályozólépés ≈390 µs | az indokszöveget minden mintán formázta | szöveg csak állapotváltáskor (utána max 40 µs) |
 | 8 | Elvi versenyhelyzet az ISR-időbélyegen | 64 bites `volatile` írás a 32 bites CPU-n két utasítás | `_Atomic uint32_t`, disassembly-vel ellenőrizve |
-| 9 | Minden CPU-lekérdezés 300–1410 µs-os eltérést okozott | az `uxTaskGetSystemState` SMP-n ~1,9 ms-ig fogja a kernel zárat | taszkonkénti rövid lekérdezések: ±15 µs |
+| 9 | Minden CPU-lekérdezés 300–1410 µs-os eltérést okozott | az `uxTaskGetSystemState` SMP-n ≈1,9 ms-ig fogja a kernel zárat | taszkonkénti rövid lekérdezések: ±15 µs |
 | 10 | 2 hamis STALE a laptop újracsatlakozásakor | a Wi-Fi meghajtó és az eseménykezelő szinkron soros naplózása | Wi-Fi napló WARN szintre, az eseménykezelő a naplózó taszkon át ír; a feldolgozó a Core 1-re került (15,4 ms → 51 µs) |
 | 11 | A motorláb-teszt impulzusai hosszabbak / megszakadtak | a sorvégi karakter megszakította a sorozatot; a LEDC kitöltés-beállítás még nem ért véget, amikor a lezárás jött; a szoftveres időzítés 100,1–100,2 ms-ot adott | CR/LF figyelmen kívül; várakozás a beállítás után; hardveres lezárás 95 ms-nál, 98 ms-os szoftveres őrrel |
 | 12 | A motorok „táp nélkül” is megfordultak | a motorág az USB-ről is kap áramot | biztonsági szabályok módosítva: motort hajtó próba csak megerősítéssel, rögzített drónnal |

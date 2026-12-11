@@ -112,7 +112,7 @@ flowchart LR
 | **Queue, 16 elem** | `xQueueSend(…, 0)` / `xQueueReceive(…, portMAX_DELAY)` | `proc`, `control.c`, `demo.c`, `tilt_demo.c`, Wi-Fi esemény-handler → `log` | soros kiírás | Minden üzenet kell (eseményeknél nem elég a legfrissebb), de a küldő nem várhat: tele sornál eldob és számol (`log drop`). A naplózó blokkolva vár, CPU-t nem fogyaszt. |
 | **Spinlock** (`portMUX_TYPE`) | `taskENTER_CRITICAL(&mux)` | `imu` → `proc`, `led` (1 → 1, 0) | 1 s-os időzítési statisztika, `imu_health_t` | Több mezős struktúra, amelyet két mag ér el. A `vTaskSuspendAll` csak a saját magot védi, ezért spinlock kell. A szakasz egy struktúramásolás (< 1 µs). Mutex nem jó, mert az IMU taszk nem blokkolhat. |
 | **Spinlock** | `taskENTER_CRITICAL(&s_mux)` | `telem` (parancs), `proc` (lépés), `esp_timer` (őr) → tilt-demo állapot | élesítési állapotgép | Három taszk két magon ír ugyanabba a kis állapotba. A zár alatt nincs naplózás és nincs motorhívás, csak állapotátmenet; a motor- és naplóhívás a zár után történik. |
-| **Spinlock** | `taskENTER_CRITICAL` | `sysmon` → `telem` (0 → 0) | a legutóbbi CPU-jelentés (`s_last`, ~700 B) | Több mezős struktúra, amelyet a telemetria bármikor kiolvas. A másolás ~2–3 µs, helyi zár, a Core 1-et nem érinti. |
+| **Spinlock** | `taskENTER_CRITICAL` | `sysmon` → `telem` (0 → 0) | a legutóbbi CPU-jelentés (`s_last`, ≈700 B) | Több mezős struktúra, amelyet a telemetria bármikor kiolvas. A másolás ≈2–3 µs, helyi zár, a Core 1-et nem érinti. |
 | **Mutex** | `xSemaphoreTake/Give` | `motor_set`, `motor_demo_set` (`proc`), `motor_disarm` (bármely taszk), `motor_get` | `s_cmd`, `s_out` + LEDC regiszterírás | Több lépéses művelet (4 csatorna), amelyet egy másik taszk `motor_disarm()`-ja nem szakíthat félbe. A mutex **prioritásöröklést** ad. A `motor_set()` 0 timeouttal próbál (a szabályozó sosem vár), a `motor_disarm()` `portMAX_DELAY`-jel (a leállítás mindig végigmegy). |
 | **Atomic** | `atomic_bool s_armed`, `s_demo_armed` | bármely taszk → `motor_set`, `motor_demo_set` | ARMED flagek | A disarm **a mutex előtt** törli, így a következő írás már 0-t ad ki, akkor is, ha a disarm még a mutexre vár. Az `atomic_exchange` egy lépésben adja a régi értéket (csak valódi átmenetnél naplózunk). |
 | **Atomic** | `atomic_uint s_dropped`; `s_mode`, `s_deadline` (demo); `s_last_step` (tilt-demo) | több író / olvasó | számlálók, mód, határidők | Egyetlen szó, több lehetséges író: az atomic olcsóbb és biztonságosabb, mint egy zár. |
@@ -227,11 +227,11 @@ flowchart TD
 ```
 
 Szövegesen: a gptimer 2000 µs-onként megszakítást kér a Core 1-en. Az ISR eltárolja az időbélyeget és jelez az IMU
-taszknak, amely ~13 µs múlva fut (Wi-Fi mellett max. ~60 µs). A taszk egyetlen 14 bájtos SPI-burstben kiolvassa a
-gyorsulást, a hőmérsékletet és a szögsebességet (~40 µs), frissíti az időzítési statisztikát, majd a mintát
+taszknak, amely ≈13 µs múlva fut (Wi-Fi mellett max. ≈60 µs). A taszk egyetlen 14 bájtos SPI-burstben kiolvassa a
+gyorsulást, a hőmérsékletet és a szögsebességet (≈40 µs), frissíti az időzítési statisztikát, majd a mintát
 (`t_us` + nyers értékek) érték szerint a queue-ba teszi, és visszaalszik. Ekkor a Core 1-en a feldolgozó
-következik: a szűrő (~6 µs) a minták időbélyegéből számolt `dt`-vel frissíti a roll/pitch becslést, a mailboxba
-teszi a telemetriának, majd a `ctrl_step` (~4 µs) **először a biztonsági feltételeket** nézi (minta kora, dőlés),
+következik: a szűrő (≈6 µs) a minták időbélyegéből számolt `dt`-vel frissíti a roll/pitch becslést, a mailboxba
+teszi a telemetriának, majd a `ctrl_step` (≈4 µs) **először a biztonsági feltételeket** nézi (minta kora, dőlés),
 csak utána számol PID-et és keverőt. A minta a megszakítástól a `ctrl_step`-ig a 22. mérésben legfeljebb
 **130 µs** alatt jutott el (a STALE-határ 20 000 µs). Ha a tilt-demo élesítve van, a feldolgozó ugyanebből a
 dőlésből számolja és írja ki a demó kitöltéseit; a PID kimenete ilyenkor sem jut a motorokra.
@@ -284,7 +284,7 @@ flowchart LR
 - Ütem: `ulTaskNotifyTake` → időbélyeg → SPI burst → statisztika → `xQueueSend(…, 0)`. Frekvencia:
   `IMU_RATE_HZ` (100–8000 Hz; 4 kHz-ig mérve működik).
 - **Reakciók:** elveszett tick → `missed`; tele queue → `drops` (az IMU sosem blokkol); SPI hiba → `spierr`.
-- Az indulási naplóüzenet a timer indítása *előtt* íródik ki (különben az első periódust ~1,6 ms-mal eltolná).
+- Az indulási naplóüzenet a timer indítása *előtt* íródik ki (különben az első periódust ≈1,6 ms-mal eltolná).
 
 ### 3.3 Feldolgozó taszk (`proc_task.c`)
 
@@ -302,9 +302,9 @@ flowchart LR
 - **Komplementer szűrő** (500 Hz): `szög = α·(szög + ráta·dt) + (1−α)·szög_gyorsulásból`, α = 0,98 (τ ≈ 0,1 s).
   `roll_acc = atan2(ay, az)`, `pitch_acc = atan2(−ax, √(ay² + az²))`. Rés > 20 ms vagy első minta → újraindulás a
   gyorsulásból. A bias-korrigált szögsebességet a PID D-tagja kapja. Csak `float` (egyszeres pontosságú FPU).
-- **Ismert korlát:** Euler-szögek → a roll érzékenysége nagy pitch mellett ~1/cos(pitch)-szel nő (30°: 1,2×). A
+- **Ismert korlát:** Euler-szögek → a roll érzékenysége nagy pitch mellett ≈1/cos(pitch)-szel nő (30°: 1,2×). A
   használt tartományban (< 60°, a vészleállítás határa) elfogadható.
-- **Mérés:** szűrőidő ~6 µs/minta; zaj: szűrt 0,015° vs. csak gyorsulásból 0,065° szórás; sodródás 60 s alatt
+- **Mérés:** szűrőidő ≈6 µs/minta; zaj: szűrt 0,015° vs. csak gyorsulásból 0,065° szórás; sodródás 60 s alatt
   < 0,02°.
 
 ### 3.5 Időzítésmérés (`imu_task.c`, kiírás: `log_task.c`)
@@ -331,7 +331,7 @@ hatás, elhanyagolható.
 GPIO2 (a fejlesztőkártya kék D2 LED-je), 100 ms-os lépések, másodpercenkénti kiértékelés. Hiba az utolsó 1 s-ban:
 100 µs-nál nagyobb időzítési eltérés, eldobott minta, SPI hiba, tickvesztés, vagy egyetlen minta sem jött.
 **Normál: 1 Hz-es lassú villogás; hiba: 5 Hz**, ami az utolsó hiba után még 3 s-ig marad. A 100 µs-os küszöb a
-mért legrosszabb Wi-Fi-s eltérés (~60 µs) fölött van, de valódi zavart jelez (hibainjektálással ellenőrizve:
+mért legrosszabb Wi-Fi-s eltérés (≈60 µs) fölött van, de valódi zavart jelez (hibainjektálással ellenőrizve:
 150 µs jelez, 50 µs nem).
 
 ### 3.7 Wi-Fi telemetria (`telemetry.c`, `tools/telemetry_plot.py`)
@@ -342,7 +342,7 @@ mért legrosszabb Wi-Fi-s eltérés (~60 µs) fölött van, de valódi zavart je
   vagy Wi-Fi kliens nélkül a küldés szünetel.
 - **Csomagok (JSON):** `att` 50 Hz (roll, pitch); `tim` 1 Hz (időzítés, szűrő- és PID-idő, UDP számlálók); `ctl`
   10 Hz (ARMED, ESTOP ok, `u_roll`/`u_pitch`, integrátorok, 4 kívánt kitöltés és 4 tényleges kimenet, tilt-demo
-  állapot); `sys` ~10 s-onként vagy kérésre (CPU-táblázat).
+  állapot); `sys` ≈10 s-onként vagy kérésre (CPU-táblázat).
 - **Parancsok (UDP):** `STATS`, `STRESS_LOW/HIGH/OFF`, `TD_HB`, `TD_ARM_REQ`, `TD_ARM_CONFIRM`, `TD_DISARM`.
 - **A feldolgozó soha nem vár a hálózatra** (mailbox).
 - Python kliens: élő roll/pitch grafikon, M1–M4 oszlopok, ARMED/ESTOP és bemutató állapot, csomagvesztés `seq`
@@ -351,7 +351,7 @@ mért legrosszabb Wi-Fi-s eltérés (~60 µs) fölött van, de valódi zavart je
 
 ### 3.8 Naplózó taszk (`log_task.c`)
 
-A konzol 115200 baud-on **szinkron**: egy 200 karakteres sor ~17 ms-ig blokkolja a *hívó* taszkot. Amikor a
+A konzol 115200 baud-on **szinkron**: egy 200 karakteres sor ≈17 ms-ig blokkolja a *hívó* taszkot. Amikor a
 feldolgozó közvetlenül írt ki, a frissességi vészleállítás 20 s alatt 792-szer jelzett hamisan. Ezért a valós idejű
 lánc csak üzenetet tesz egy 16 elemes queue-ba (0 timeouttal), és ez a prio 2-es taszk formáz és ír ki; amíg a
 UART-ra vár, minden fontosabb taszk megelőzi. Tele sornál az üzenet eldobódik (`log drop`, a PROC sorban látszik).
@@ -386,7 +386,7 @@ Mintánként (500 Hz), szigorú sorrendben:
    pitch > 0 = orr le. Yaw szabályozás nincs.
 4. `motor_set()`.
 
-**Mérés:** PID + keverő min 3,83 / átlag ~4 µs. Hibainjektálással (a tesztkód nincs a repóban): 70° → TILT
+**Mérés:** PID + keverő min 3,83 / átlag ≈4 µs. Hibainjektálással (a tesztkód nincs a repóban): 70° → TILT
 ugyanabban a mintában; 100 ms IMU-kiesés → STALE 28,6 ms után; 50 ms-ig álló feldolgozó → STALE.
 
 ### 3.11 CPU-statisztika (`sysmon.c`)
@@ -397,7 +397,7 @@ ugyanabban a mintában; 100 ms IMU-kiesés → STALE 28,6 ms után; 50 ms-ig ál
   soros naplóba és `sys` csomag a telemetriába.
 - **LIGHT lekérdezés:** név szerinti taszklista; taszkonként `xTaskGetHandle` + `vTaskGetInfo(…, pdFALSE, …)` (rövid
   zárak, stack-vizsgálat nélkül) + `uxTaskGetStackHighWaterMark2` (zár nélkül). Hatása az IMU-ra ≤ ±15 µs.
-- **Miért nem `uxTaskGetSystemState()`:** az IDF SMP FreeRTOS-ában ~1,9 ms-ig fogja a globális kernel zárat, ami
+- **Miért nem `uxTaskGetSystemState()`:** az IDF SMP FreeRTOS-ában ≈1,9 ms-ig fogja a globális kernel zárat, ami
   alatt a Core 1-en az IMU is várakozik; mérve 300–1410 µs eltérést okozott minden lekérdezéskor. Ezért ez a
   módszer kikerült.
 - A run time stats ára: +2 µs ISR → taszk latencia; elhanyagolható.
@@ -408,15 +408,15 @@ A prioritásos ütemezés bemutatása **motor nélkül** (részletes forgatókö
 
 | billentyű (grafikon ablak) | parancs | hatás |
 |---|---|---|
-| L / 1 | `STRESS_LOW` | `stress` taszk a Core 1-en, prio 10, ~90% terhelés (9 ms munka + 1 tick szünet) |
-| H / 2 | `STRESS_HIGH` | ~10 ms-onként véletlen fázissal 1,5 ms-os blokk **prio 21**-en (az IMU fölött) |
+| L / 1 | `STRESS_LOW` | `stress` taszk a Core 1-en, prio 10, ≈90% terhelés (9 ms munka + 1 tick szünet) |
+| H / 2 | `STRESS_HIGH` | ≈10 ms-onként véletlen fázissal 1,5 ms-os blokk **prio 21**-en (az IMU fölött) |
 | O / 0 | `STRESS_OFF` | leállítás |
 | S | `STATS` | azonnali CPU-táblázat |
 
 Bármelyik STRESS mód 10 s után magától leáll. Wi-Fi nélküli tartalék: a soros konzolon begépelt sor (`democmd`).
 
-**Mért hatás:** LOW alatt a Core 1 ~92%-os, mégis változatlan az IMU jitter (±12–21 µs) – a magasabb prioritású
-taszkok azonnal megelőzik. HIGH alatt a jitter ~1500 µs, a latencia max ~1520 µs, a LED 5 Hz-re vált, de minta nem
+**Mért hatás:** LOW alatt a Core 1 ≈92%-os, mégis változatlan az IMU jitter (±12–21 µs) – a magasabb prioritású
+taszkok azonnal megelőzik. HIGH alatt a jitter ≈1500 µs, a latencia max ≈1520 µs, a LED 5 Hz-re vált, de minta nem
 vész el, és a vészleállítás (TILT) is működik.
 
 ### 3.13 Tilt-demo (`tilt_demo.c`, `tilt_demo_core.c`, `CONFIG_TILT_DEMO`)
@@ -499,10 +499,10 @@ Ezen kívül a `sdkconfig.defaults`-ban: 4 MB flash, `tcpip` taszk a Core 0-n, 4
 |---|---|
 | SPI 14 B burst, 1 MHz / 10 MHz | 150,3 / 36,4 µs |
 | IMU periódus-eltérés (Wi-Fi KI / AP / AP + kliens) | ±1 / ±23 / ±50 µs |
-| ISR → taszk latencia | 11–13 µs átlag (Wi-Fi mellett max ~60 µs) |
+| ISR → taszk latencia | 11–13 µs átlag (Wi-Fi mellett max ≈60 µs) |
 | Tickvesztés, eldobott minta, SPI hiba | 0 minden mérésben |
-| Szűrőidő / minta | ~6 µs |
-| PID + keverő | 3,83 µs (min), ~4 µs átlag |
+| Szűrőidő / minta | ≈6 µs |
+| PID + keverő | 3,83 µs (min), ≈4 µs átlag |
 | Szögzaj (szűrt / csak gyorsulásból) | 0,015° / 0,065° |
 | Sodródás 60 s | < 0,02° |
 | STALE reakció IMU-kiesésre | 28,6 ms (határ: 20–30 ms) |
@@ -528,7 +528,7 @@ Ezen kívül a `sdkconfig.defaults`-ban: 4 MB flash, `tcpip` taszk a Core 0-n, 4
 | `att` csomagvesztés | 0,007% | 0,225% | 0,055% |
 
 **Értékelés:** a Core 1 időzítése minden mérésben hibátlan volt. Az első mérés két STALE vészleállítását a Wi-Fi
-rendszertaszkok szinkron soros naplózása okozta (a feldolgozó a Core 0-n ~20–30 ms-ra kiszorult). A naplózás
+rendszertaszkok szinkron soros naplózása okozta (a feldolgozó a Core 0-n ≈20–30 ms-ra kiszorult). A naplózás
 javítása után nem volt vészleállítás, de a `ctrl_step` még 15,4 ms-ot is késett; a feldolgozó Core 1-re költözése
 ezt 51 µs-ra, a minta korát 130 µs-ra csökkentette (150× tartalék a STALE-határig). Ezért a Core 1 lett a
 végleges hely.
@@ -548,7 +548,7 @@ végleges hely.
 | `proc` | 1 | 15 | 2,9 | 2448 B |
 | **Core 1 összesen** | | | **6,3** | |
 
-Minden saját taszkban ≥ 1,9 KB stack-tartalék van; az `ipc0/1` ~0,5 KB-ja IDF-alapérték.
+Minden saját taszkban ≥ 1,9 KB stack-tartalék van; az `ipc0/1` ≈0,5 KB-ja IDF-alapérték.
 
 ---
 

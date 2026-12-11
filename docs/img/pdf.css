@@ -1,0 +1,21 @@
+/* A docs/beadando.md -> PDF (md-to-pdf) stílusa: A4, 2 cm margó (a margót a pdf_options adja), 11 pt */
+html, body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11pt;
+             line-height: 1.4; color: #1f2328; }
+h1 { font-size: 19pt; margin: 0 0 0.6em; }
+h2 { font-size: 14.5pt; margin: 1.1em 0 0.4em; padding-bottom: 0.15em; border-bottom: 1px solid #d0d7de; }
+h3 { font-size: 12pt; margin: 0.9em 0 0.3em; }
+p, ul { margin: 0.35em 0 0.55em; }
+li { margin: 0.1em 0; }
+hr { border: 0; border-top: 1px solid #d0d7de; margin: 0.8em 0; }
+a { color: #0969da; text-decoration: none; }
+code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f2f4f6; padding: 0 3px;
+       border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 0.4em 0 0.7em; }
+th, td { border: 1px solid #d0d7de; padding: 3px 6px; vertical-align: top; text-align: left; }
+th { background: #f2f4f6; }
+img { display: block; margin: 0.3em auto; max-width: 100%; max-height: 22cm; width: auto; height: auto; }
+
+/* Tördelés: ábra, táblázat, kód ne törjön ketté; a cím és a bevezető mondat ne szakadjon el attól, amit bevezet */
+img, table, pre, tr { page-break-inside: avoid; break-inside: avoid; }
+h1, h2, h3 { page-break-after: avoid; break-after: avoid; }
+p:has(+ table), p:has(+ p > img), p:has(+ ul) { page-break-after: avoid; break-after: avoid; }

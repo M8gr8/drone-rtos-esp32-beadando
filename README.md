@@ -69,8 +69,8 @@ flowchart LR
 ### Egy minta útja
 
 A gptimer 2 ms-onként megszakítást kér a Core 1-en; az ISR eltárolja az időbélyeget (atomic) és task
-notificationnel felébreszti az `imu` taszkot (~13 µs). Ez egyetlen 14 bájtos SPI-burstben kiolvassa a gyorsulást és
-a szögsebességet (~40 µs), frissíti az időzítési statisztikát, és a mintát 0 timeouttal a queue-ba teszi (tele
+notificationnel felébreszti az `imu` taszkot (≈13 µs). Ez egyetlen 14 bájtos SPI-burstben kiolvassa a gyorsulást és
+a szögsebességet (≈40 µs), frissíti az időzítési statisztikát, és a mintát 0 timeouttal a queue-ba teszi (tele
 sornál eldobja és számolja, sosem vár). A `proc` taszk kiveszi, a komplementer szűrővel (α = 0,98) frissíti a
 roll/pitch szöget, a mailboxba teszi a telemetriának, majd a `ctrl_step` **először a biztonsági feltételeket**
 nézi (minta kora > 20 ms vagy 20 ms óta nincs minta → STALE; dőlés > 60° → TILT; mindkettő `motor_disarm`), és csak
@@ -110,8 +110,8 @@ Részletesen: [`docs/bemutato.md`](docs/bemutato.md). A grafikon ablakába katti
 
 | billentyű | parancs | mit mutat |
 |---|---|---|
-| **L** | `STRESS_LOW` | terhelő taszk a Core 1-en prio 10-en (~90%): az IMU jitter **nem változik**, mert a magasabb prioritású taszkok azonnal megelőzik |
-| **H** | `STRESS_HIGH` | 1,5 ms-os blokkok prio 21-en (az IMU fölött): a jitter ~1500 µs-ra nő, a LED 5 Hz-re vált, minta nem vész el, a vészleállítás működik |
+| **L** | `STRESS_LOW` | terhelő taszk a Core 1-en prio 10-en (≈90%): az IMU jitter **nem változik**, mert a magasabb prioritású taszkok azonnal megelőzik |
+| **H** | `STRESS_HIGH` | 1,5 ms-os blokkok prio 21-en (az IMU fölött): a jitter ≈1500 µs-ra nő, a LED 5 Hz-re vált, minta nem vész el, a vészleállítás működik |
 | **O** | `STRESS_OFF` | leállítás (a STRESS 10 s után magától is leáll) |
 | **S** | `STATS` | azonnali CPU-táblázat a terminálban |
 
@@ -139,13 +139,13 @@ arányosan pörögnek fel (5° holtsáv, 30°-nál 20%, **felső korlát 20%**).
 | IMU periódus-eltérés (Wi-Fi KI / SoftAP / SoftAP + kliens + telemetria) | ±1 / ±23 / ±46 µs |
 | ISR → taszk latencia, átlag / max | 13 / 59 µs |
 | Tickvesztés, eldobott minta, SPI hiba (minden mérésben) | 0 |
-| Szűrő / PID + keverő ideje mintánként | ~6 / ~4 µs |
+| Szűrő / PID + keverő ideje mintánként | ≈6 / ≈4 µs |
 | `ctrl_step` legrosszabb ideje: feldolgozó Core 0-n → Core 1-en | 15 390 → **51 µs** |
 | Minta kora a szabályozóban, max (STALE-határ 20 000 µs) | 130 µs |
 | Vészleállítás 120 s alatt, 3 Wi-Fi újracsatlakozással | 0 |
 | Szögzaj szűrve / csak gyorsulásból; sodródás 60 s | 0,015° / 0,065°; < 0,02° |
 | CPU-terhelés Core 0 / Core 1 (teljes rendszer) | 22,7% / 6,3% |
-| UDP telemetria | ~47–50 Hz, 0,007–0,23% vesztés |
+| UDP telemetria | ≈47–50 Hz, 0,007–0,23% vesztés |
 | STALE reakció IMU-kiesésre | 28,6 ms (határ 20–30 ms) |
 
 Összesítők: `tools/meres_5perc_osszesito.md`, `tools/meres_21_osszesito.md`, `tools/meres_22_osszesito.md`

@@ -1,0 +1,34 @@
+flowchart TB
+    subgraph C1["Core 1 – valós idejű lánc"]
+        direction LR
+        ISR(["gptimer ISR<br/>2000 µs"]) -->|"task notification<br/>+ atomic időbélyeg"| IMU["imu<br/>prio 20"]
+        IMU -->|"queue 256<br/>0 timeout"| PROC["proc<br/>prio 15"]
+        STRESS["stress<br/>prio 10 / 21"]
+    end
+    subgraph SH["közös állapot"]
+        direction LR
+        STATS[("IMU statisztika")]
+        MOTOR[("motor driver<br/>LEDC 20 kHz")]
+        TDS[("tilt-demo állapot")]
+    end
+    subgraph C0["Core 0 – kommunikáció, megfigyelés"]
+        direction LR
+        LED["led<br/>prio 1"]
+        TELEM["telem<br/>prio 4<br/>UDP ↔ laptop"]
+        LOG["log<br/>prio 2<br/>→ soros konzol"]
+        SYSMON["sysmon<br/>prio 1"]
+        WD(["tilt-demo őr<br/>esp_timer 20 ms"])
+    end
+
+    IMU -.->|"spinlock"| STATS
+    PROC -.->|"spinlock"| STATS
+    STATS -.->|"spinlock"| LED
+    PROC -.->|"mutex + atomic ARMED"| MOTOR
+    PROC -.->|"spinlock"| TDS
+    PROC -->|"mailbox<br/>overwrite / peek"| TELEM
+    PROC -->|"queue 16<br/>0 timeout"| LOG
+    TELEM -.->|"spinlock"| TDS
+    WD -.->|"spinlock"| TDS
+    WD -.->|"motor_disarm"| MOTOR
+    TELEM -->|"task notification"| SYSMON
+    TELEM -->|"task notification"| STRESS

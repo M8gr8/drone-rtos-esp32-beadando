@@ -53,7 +53,7 @@ I (849) main: WHO_AM_I = 0x70 -> MPU-6500  (olvasás: 41 us)
 - A chip **MPU-6500** (0x70), nem MPU-9250. Ebből következik, hogy **nincs magnetométer** (AK8963),
   csak 3 tengelyes gyorsulásmérő és giroszkóp van. A dőlésszöghöz (roll/pitch) ez elég, a yaw abszolút
   értékét viszont nem lehet mérni.
-- Egy 1 bájtos regiszterolvasás kb. **41 µs**. Ebből 16 bit × 1 µs = 16 µs a buszon, a többi ~25 µs a driver
+- Egy 1 bájtos regiszterolvasás kb. **41 µs**. Ebből 16 bit × 1 µs = 16 µs a buszon, a többi ≈25 µs a driver
   overhead. Az első olvasás 45 µs (cache bemelegedés).
 
 ---
@@ -104,13 +104,13 @@ I (593) main:   minta: acc=[135 -42 8329] temp=3492 gyro=[-12 32 -1]
 ```
 | SPI órajel | buszidő (15 B × 8 bit) | mért átlag | driver + CS overhead |
 |-----------:|-----------------------:|-----------:|---------------------:|
-| 1 MHz      | 120 µs                 | 150,3 µs   | ~30 µs               |
-| 10 MHz     | 12 µs                  | 36,4 µs    | ~24 µs               |
+| 1 MHz      | 120 µs                 | 150,3 µs   | ≈30 µs               |
+| 10 MHz     | 12 µs                  | 36,4 µs    | ≈24 µs               |
 
 - **4,1× gyorsulás.** 10 MHz-en már a szoftveres overhead dominál (`spi_device_polling_transmit` + CS GPIO),
-  ezért 20 MHz-en legfeljebb ~6 µs-ot nyernénk. Itt a 10 MHz jó kompromisszum.
+  ezért 20 MHz-en legfeljebb ≈6 µs-ot nyernénk. Itt a 10 MHz jó kompromisszum.
 - Az adatok értelmesek: `acc z ≈ 8340 LSB ≈ 1,02 g` (vízszintes asztalon), hőmérséklet
-  3504/333,87 + 21 ≈ 31,5 °C, a giroszkóp nyugalomban ~0 (kis offset).
+  3504/333,87 + 21 ≈ 31,5 °C, a giroszkóp nyugalomban ≈0 (kis offset).
 
 ---
 
@@ -149,7 +149,7 @@ az IMU taszk hozza létre, így a megszakítás is a **Core 1-en** van foglalva,
 - `main.c`: az SPI benchmark `RUN_SPI_BENCH` makróval kapcsolható maradt (alapból 0).
 
 **Közbenső hiba és javítása:** az első futásban az első ablak `T min 422 us`, `worst 1578 us` értéket mutatott.
-Ok: a timer az `ESP_LOGI("IMU taszk fut...")` *előtt* indult, a soros kiírás ~1,6 ms-ra késleltette
+Ok: a timer az `ESP_LOGI("IMU taszk fut...")` *előtt* indult, a soros kiírás ≈1,6 ms-ra késleltette
 az első mintát, és a következő periódus ennyivel rövidebb lett. Javítás: előbb log, utána `timer_start()`.
 
 **Mérési eredmény** (500 Hz, 60 s, csak USB táp, Wi-Fi nincs):
@@ -172,7 +172,7 @@ TIMING n=500 late 0 | T avg 2000.00 min 2000 max 2000 | dev min +0 max +0 avg|.|
 | elveszett tick / eldobott minta / SPI hiba | 0 / 0 / 0     |
 | kiírás                       | 616 sor / 61,6 s = 10 Hz, 50 minta/átlag |
 
-**Nyitott kérdés:** az első (még hibás indítású) futásban ~11 s után a jitter ±1 µs-ról **±5–6 µs**-ra nőtt
+**Nyitott kérdés:** az első (még hibás indítású) futásban ≈11 s után a jitter ±1 µs-ról **±5–6 µs**-ra nőtt
 (latencia max 12 → 17 µs), és a 30 s végéig ott maradt (átlagos |eltérés| 0,03 µs, tehát ritka események).
 A javított 60 s-os futásban ez nem jelent meg. Az ok még nem ismert. Feltételezés: időnként egy másik
 megszakítás (pl. FreeRTOS tick) ütközik a gptimer ISR-rel a Core 1-en, a kettő fázisa pedig indításonként
@@ -207,15 +207,15 @@ Csak USB táp, Wi-Fi nincs, a feldolgozó taszk 10 Hz-en ír a soros portra.
 Az 1. ablakban (indulás) minden frekvencián volt 1–2 `late` (−11…−16 µs). 1 kHz-en ez 201 volt, ugyanaz a jelenség.
 
 **Értékelés:**
-- **4 kHz-ig nincs tickvesztés és mintaeldobás.** Egy ciklus kb. 12 µs latencia + 37 µs SPI = ~50 µs,
-  ez 4 kHz-en (250 µs) is csak ~20% Core 1 terhelés. A szenzor belső adatfrissítése viszont 1 kHz
+- **4 kHz-ig nincs tickvesztés és mintaeldobás.** Egy ciklus kb. 12 µs latencia + 37 µs SPI = ≈50 µs,
+  ez 4 kHz-en (250 µs) is csak ≈20% Core 1 terhelés. A szenzor belső adatfrissítése viszont 1 kHz
   (DLPF 41 Hz mellett), ezért 1 kHz fölött ugyanazt a mintát olvassuk többször. A 2–4 kHz csak az
   időzítési rendszer terhelhetőségét mutatja, a szabályozásnak nem ad új adatot.
 - **Az 1 kHz a legrosszabb, nem a 4 kHz.** Az átlagos periódus pontos (1000,000 µs), de másodpercenként
-  ~200 periódus ±9–12 µs-ot ugrik. Hipotézis: a **FreeRTOS tick (100 Hz) ütközik a Core 1-en a gptimer
+  ≈200 periódus ±9–12 µs-ot ugrik. Hipotézis: a **FreeRTOS tick (100 Hz) ütközik a Core 1-en a gptimer
   megszakítással**. 1 kHz-en minden 10. minta esik egy tickre, és egy ütközés két periódust ront el
   (egy hosszú, egy rövid): 100 × 2 = 200 late/s ≈ 12 000 / 60 s. A mért 11 967 ezzel egyezik. A latencia
-  max is 12 → 23 µs-ra nő, tehát a taszk ~11 µs-ot késik, ennyi lehet a tick ISR futásideje. Hogy ütköznek-e,
+  max is 12 → 23 µs-ra nő, tehát a taszk ≈11 µs-ot késik, ennyi lehet a tick ISR futásideje. Hogy ütköznek-e,
   az a timer indításkori fázisán múlik a tickhez képest: 500 Hz-en és 2 kHz-en ebben a futásban nem esett egybe.
   Ez megmagyarázná a 4. lépésben 500 Hz-en egyszer látott ±5–6 µs-ot is. Igazolás: 7. lépés.
 - A 4 kHz-es 24 ritka esemény más jellegű (szórványos, kb. 0,4/s), ezt is a 7. lépés vizsgálja.
@@ -244,7 +244,7 @@ Az 1. ablakban (indulás) minden frekvencián volt 1–2 `late` (−11…−16 �
   használható, a DevKit kék LED-je is ezen van.
 
 **Mérési eredmény / teszt:**
-- Normál futás (500 Hz, ~12 s): nincs `led:` üzenet, `late 0`, a LED 1 Hz-en villog.
+- Normál futás (500 Hz, ≈12 s): nincs `led:` üzenet, `late 0`, a LED 1 Hz-en villog.
 - **Hibamód teszt ideiglenes hibainjektálással** (nincs commitolva): 10 s-onként egy mintánál 50 µs
   busy-wait (`esp_rom_delay_us`) az ébredés után:
   ```
@@ -288,7 +288,7 @@ Az 1. ablakban (indulás) minden frekvencián volt 1–2 `late` (−11…−16 �
   timer (FreeRTOS tick, a dumpban "Reserved"). **Mind level 1**, tehát nem szakíthatják meg egymást.
   Az SPI3 megszakítás a Core 0-n van (polling módban nem is használjuk).
 - Taszkok a Core 1-en: `ipc1` (prio 24, 0,00%), `imu` (prio 20, **3,45%**), `IDLE1` (96,55%).
-  Core 0: `proc` 3,67%, `sysmon` 0,7–1%, `led` 0,02%, `IDLE0` ~95,5%.
+  Core 0: `proc` 3,67%, `sysmon` 0,7–1%, `led` 0,02%, `IDLE0` ≈95,5%.
 - A `Tmr Svc` taszk nem jelenik meg (a FreeRTOS szoftveres timerek nincsenek használatban).
 
 **1. kísérlet: fázis-sweep 1 kHz-en** (timer indítás a tickhez igazítva; 14 s/pont; 2–11. ablak):
@@ -309,7 +309,7 @@ Példa (cél −5 µs): `LATE dev=+6 us | now: tick -10 us lat 19 | prev: tick -
 `dev=-6 us`. Egy ütközés két late periódust ad (egy hosszú, egy rövid).
 
 **Következtetés – a ±5–6 µs-os jitter oka:** a **FreeRTOS tick ISR ütközik a gptimer ISR-rel a Core 1-en**
-(mindkettő level 1). Ha a gptimer ISR ~10 µs-mal a tick előtt és ~10 µs-mal utána közé esik, a tick ISR
+(mindkettő level 1). Ha a gptimer ISR ≈10 µs-mal a tick előtt és ≈10 µs-mal utána közé esik, a tick ISR
 közbeékelődik. Vagy a taszk ébredése csúszik (latencia 13 → 16–20 µs), vagy +15…+20 µs-nál maga a gptimer
 ISR vár a még futó tick ISR-re. 1 kHz-en minden 10. minta esik a tickre: 100 ütközés/s × 2 = **200 late/s**.
 Ez pontosan egyezik az 5. lépés 1 kHz-es 11 967 / 60 s értékével. Hogy ütköznek-e, az a timer indításkori
@@ -329,7 +329,7 @@ spinlock kell. A `uxTaskGetSystemState` ezt a teljes taszklista bejárása alatt
 nagyobb, mint a tick-jitter. A későbbi CPU-statisztika lépésnél figyelni kell rá: ritka lekérdezés kell, és
 közben a LED/felügyelet ne jelezzen hibát.
 
-**Értékelés / döntés:** a tick-ütközés okozta ±3–6 µs a 2000 µs-os periódus **~0,3%-a**, ez **elhanyagolható**,
+**Értékelés / döntés:** a tick-ütközés okozta ±3–6 µs a 2000 µs-os periódus **≈0,3%-a**, ez **elhanyagolható**,
 ezért nem javítjuk. Ha később mégis kellene: a timer indítását a tick fázisához igazítva, fél periódussal
 eltolva (pl. tick + P/2) az ütközés teljesen elkerülhető, mert a periódus osztója a 10 ms-nak. Ezt az 1. kísérlet
 igazolja (−25 µs és +31 µs: 0 late).
@@ -419,7 +419,7 @@ I (4428) proc: PROC n=500 | szűrő idő avg 6.01 max 6.05 us
   lehet. α = 0,996 adna τ ≈ 0,5 s-ot, ami 100 Hz-en α = 0,98-nak felel meg. A motorok bekapcsolásakor újra
   kell hangolni.
 - A kalibráció hatása itt kicsi: a megmaradó bias-hiba ≈ bias × τ = 1 °/s × 0,1 s ≈ 0,1° lenne. Nagyobb
-  τ mellett arányosan nő (τ = 0,5 s-nál ~0,5°), ezért a kalibráció ott már fontos.
+  τ mellett arányosan nő (τ = 0,5 s-nál ≈0,5°), ezért a kalibráció ott már fontos.
 - **Dinamikus teszt még hiányzik:** a lapot kézzel megdöntve ellenőrizni kell az előjeleket és a követést
   (roll: x tengely körül, pitch: y tengely körül).
 
@@ -433,8 +433,8 @@ I (4428) proc: PROC n=500 | szűrő idő avg 6.01 max 6.05 us
   `grep -q 'Hash of data verified'` már a bootloader vagy a partíciós tábla ellenőrzésére is teljesül, így az
   alkalmazás írásának megszakadása nem derült ki. Javítva: 3/3 „verified” + nincs `error/fatal/corrupt` a
   kimenetben + boot ellenőrzés, és a flash log mentve marad.
-- Kontrollált teszt (esptool, teljes kimenet + boot ellenőrzés): **460800: 5/5 sikeres (~5 s), 115200: 5/5 sikeres
-  (~14 s)**. Ekkor a hiba nem jött elő, tehát időszakos, és a baud rate csökkentésének hatása ebből nem igazolható.
+- Kontrollált teszt (esptool, teljes kimenet + boot ellenőrzés): **460800: 5/5 sikeres (≈5 s), 115200: 5/5 sikeres
+  (≈14 s)**. Ekkor a hiba nem jött elő, tehát időszakos, és a baud rate csökkentésének hatása ebből nem igazolható.
 - USB–soros átalakító: **CH340** (VID 0x1A86, PID 0x7523). Gyanú: a CH340 / USB kábel / hub időnként hibázik.
   Teendő, ha újra előjön: másik USB kábel vagy közvetlen port (hub nélkül), és a hibás flash log megtartása.
 
@@ -475,7 +475,7 @@ I (4428) proc: PROC n=500 | szűrő idő avg 6.01 max 6.05 us
   - Induláskor ellenőrizve és logolva: `Taszk affinitás (mag): wifi=0 tcpip=0 sys_evt=0 telem=0`.
 - `esp_wifi_set_storage(WIFI_STORAGE_RAM)`: a Wi-Fi konfiguráció ne íródjon flashre. Flash írás alatt
   mindkét mag cache-e tiltva van, ez az IMU-t is megakasztaná.
-- **IMU queue 64 → 256 elem (512 ms):** a Wi-Fi indítása (PHY kalibráció, NVS) a mérés szerint ~260 ms-ra kiszorította a
+- **IMU queue 64 → 256 elem (512 ms):** a Wi-Fi indítása (PHY kalibráció, NVS) a mérés szerint ≈260 ms-ra kiszorította a
   feldolgozó taszkot a Core 0-ról. 64 elemnél ez **68 eldobott mintát** okozott, 256-nál 0-t.
 - `tools/telemetry_plot.py`: UDP fogadás + élő matplotlib grafikon (roll/pitch, utolsó 10 s), UDP sebesség,
   csomagvesztés %, IMU időzítés. Opciók: `--log x.jsonl` (minden csomag mentése), `--no-plot`, `--duration`, `--png`.
@@ -506,8 +506,8 @@ I (4428) proc: PROC n=500 | szűrő idő avg 6.01 max 6.05 us
 
 **Értékelés:**
 - **A Wi-Fi mérhetően, de kis mértékben rontja az IMU időzítést a Core 1-en**, pedig minden Wi-Fi taszk és
-  megszakítás a Core 0-n van. Nyugalmi állapotban (csak beacon, 10 Hz) ~2,5 late/s, a legnagyobb eltérés
-  ±23 µs, ami a 2000 µs-os periódus **~1,2%-a**. Tickvesztés és mintaeldobás nincs.
+  megszakítás a Core 0-n van. Nyugalmi állapotban (csak beacon, 10 Hz) ≈2,5 late/s, a legnagyobb eltérés
+  ±23 µs, ami a 2000 µs-os periódus **≈1,2%-a**. Tickvesztés és mintaeldobás nincs.
 - A legvalószínűbb csatolási útvonal a két mag közös erőforrása, ahogy a 7. lépésben láttuk:
   `xKernelLock` / queue spinlockok a Wi-Fi és lwIP kernelhívásainál, valamint a közös flash cache busz és
   memóriabusz. Ezt itt nem bontottuk tovább.
@@ -581,7 +581,7 @@ nagyobb, de egy valódi zavart (pl. a 7. lépésben mért 250–880 µs-os kerne
 
 \* A szűrő idejét a CPU ciklusszámláló **falióra-időben** méri, így a Core 0-n a magasabb prioritású taszkok
 (Wi-Fi driver prio 23, lwIP `tcpip` prio 18, esp_timer 22) és a megszakítások általi preempció is beleszámít.
-A tényleges számítás ~6 µs. A 0,5–3 ms-os maximumok azt mutatják, hogy a feldolgozó taszkot a Wi-Fi forgalom
+A tényleges számítás ≈6 µs. A 0,5–3 ms-os maximumok azt mutatják, hogy a feldolgozó taszkot a Wi-Fi forgalom
 alkalmanként több ms-ra kiszorítja. Ez nem okoz hibát: a szűrő a minták saját időbélyegéből számolja a `dt`-t,
 az IMU queue 512 ms-ot pufferel (drops 0).
 
@@ -592,7 +592,7 @@ az IMU queue 512 ms-ot pufferel (drops 0).
 | fogadott att csomag / vesztés | 6250 / **1 (0,016%)** |
 | átlagos fogadási frekvencia | 49,1 Hz (névleges 50 Hz) |
 | küldési hiba a drónon (`tx_err`) | 0 / 6338 |
-| késés-többlet (a minimumhoz képest) medián | ~30 ms |
+| késés-többlet (a minimumhoz képest) medián | ≈30 ms |
 | késés-kiugrások | 2 esemény: 28,3 s-nál 1,84 s kimaradás (itt veszett el az 1 csomag), 48–53 s között a laptop 3,1 s-ig nem kapott semmit, utána egyszerre jött a felgyűlt adat |
 
 **Értékelés:**
@@ -626,13 +626,13 @@ az IMU queue 512 ms-ot pufferel (drops 0).
   használ (roll-ráta ≈ gx). A valódi Euler-ráta `gx + tan θ·(sin φ·gy + cos φ·gz)`, ami 80°-nál tan θ ≈ 5,7-szeres
   keresztcsatolás, így a két ág ott ellentmond egymásnak.
 - **Javítási lehetőségek** (még nincs döntés):
-  1. **Drónhoz nem kell javítás:** repülésben |szög| < ~45°, ott az erősítés ≤ 1,4×. A korlátot dokumentáljuk.
+  1. **Drónhoz nem kell javítás:** repülésben |szög| < ≈45°, ott az erősítés ≤ 1,4×. A korlátot dokumentáljuk.
   2. **Független tengelydőlés** kijelzéshez: `roll' = asin(ay/|a|)`, `pitch' = asin(−ax/|a|)` (a tengelyek
      szöge a vízszinteshez). Nincs szinguláris csatolás, ±90°-ig értelmes, de ezek nem Euler-szögek.
   3. **Regularizált roll** (Freescale AN3461): `roll = atan2(ay, sign(az)·sqrt(az² + μ·ax²))`, μ ≈ 0,01.
      Egysoros változtatás, a szingularitás közelében csillapít, de ott torzít.
   4. **Kvaternió alapú szűrő (Mahony / Madgwick):** nincs gimbal lock, és a giroszkóp-kinematika is helyes.
-     Euler-szög csak a kijelzéshez kell. Ez a legjobb a későbbi szabályozáshoz; becsült költség ~10–20 µs/minta.
+     Euler-szög csak a kijelzéshez kell. Ez a legjobb a későbbi szabályozáshoz; becsült költség ≈10–20 µs/minta.
 
 ---
 
@@ -660,7 +660,7 @@ az IMU queue 512 ms-ot pufferel (drops 0).
 - A pitch-képlet (`atan2(−ax, sqrt(ay² + az²))`) nevezője bármely rollnál nagy marad, ezért jól kondicionált.
   Jobbra-balra döntésnél (roll −64° … +81°) a pitch max 8,3° volt.
 
-**Miért elfogadható:** repülés közben |roll|, |pitch| < ~45°, ott az erősítés ≤ 1,4×. A szabályozó vészleállítása
+**Miért elfogadható:** repülés közben |roll|, |pitch| < ≈45°, ott az erősítés ≤ 1,4×. A szabályozó vészleállítása
 (15. lépés) 60°-nál lekapcsol, így a rosszul kondicionált tartományban szabályozás nem fut.
 **Kijelzésnél** (grafikon, telemetria) 60° fölött a roll értéke fenntartással kezelendő, ha közben a pitch is nagy.
 
@@ -672,7 +672,7 @@ A lista a megvalósítás után bővül vagy rövidül.
 
 - **Mahony (vagy Madgwick) kvaternió alapú attitűd-szűrő:** nincs gimbal lock, a giroszkóp-kinematika helyes,
   a gyorsulásmérős korrekció arányos-integráló (a giroszkóp bias-t is követi). Euler-szög csak kijelzéshez kell.
-  Becsült költség ~10–20 µs/minta.
+  Becsült költség ≈10–20 µs/minta.
 - **Komplementer szűrő α hangolása:** 500 Hz-en α = 0,98 → τ ≈ 0,1 s. Motorrezgés mellett nagyobb τ kellhet
   (α ≈ 0,996 → τ ≈ 0,5 s), lásd 9. lépés.
 - **IMU olvasási út IRAM-ba** (`CONFIG_SPI_MASTER_IN_IRAM` + `IRAM_ATTR`): Wi-Fi mellett az SPI olvasás 39 → 52 µs-ra
@@ -694,9 +694,9 @@ A lista a megvalósítás után bővül vagy rövidül.
 
 **Motorlábak azonosítása:** a 4 AO3416 (Q1–Q4) gate-jének ESP32 lába **még nem ismert**. A NYÁK-ot nem
 látjuk, szoftverből pedig nem biztonságos kitapogatni. Ha egy gate-et kimenetként magasra húzunk, vagy csak
-bekapcsoljuk a belső felhúzó ellenállást (~45 kΩ egy 10–100 kΩ-os gate–source ellenálláson), a gate 0,6–2,3 V-ot
+bekapcsoljuk a belső felhúzó ellenállást (≈45 kΩ egy 10–100 kΩ-os gate–source ellenálláson), a gate 0,6–2,3 V-ot
 kaphat. Az AO3416 küszöbfeszültsége V_GS(th) = 0,4–1,0 V, tehát a MOSFET kinyithat. Ha a motorágon akku nélkül
-is van feszültség (pl. egy töltő-IC akku nélkül is ~4,2 V-ot ad), a motor elindulhat.
+is van feszültség (pl. egy töltő-IC akku nélkül is ≈4,2 V-ot ad), a motor elindulhat.
 Javasolt módszer: lásd a lépés végén.
 
 **Mit csinál a változás:**
@@ -727,19 +727,19 @@ Javasolt módszer: lásd a lépés végén.
   | 25% (256) | 25,0% | 20,0 kHz |
   | 50% (512) | 50,0% | 20,0 kHz |
   | 75% (767) | 74,9% | 20,0 kHz |
-  | 100% (1023) | 99,9% | (1023/1024: periódusonként ~49 ns alacsony szint) |
+  | 100% (1023) | 99,9% | (1023/1024: periódusonként ≈49 ns alacsony szint) |
 - Normál indulás: `motor: SZÁRAZ mód: motorlábak nincsenek megadva ...`, IMU és Wi-Fi változatlanul fut,
   missed/drops/spierr = 0.
 
 **Javasolt módszer a motorlábak azonosítására** (a motorok egyik lépésben sem kaphatnak áramot):
 1. **Tápfeszültség-ellenőrzés:** akku nélkül, csak USB-n, multiméterrel az akkucsatlakozó + pólusán / a motor
-   + vezetékén. Ha itt **0 V** van, a motorágon nem folyhat áram. Ha ~4 V (töltő-IC), a 2–3. lépés előtt a
+   + vezetékén. Ha itt **0 V** van, a motorágon nem folyhat áram. Ha ≈4 V (töltő-IC), a 2–3. lépés előtt a
    **motorokat le kell csatlakoztatni**.
 2. **Passzív (ajánlott):** feszültségmentes lapon, multiméter szakadásvizsgáló módban, Q1–Q4 **1-es lába (gate,
    SOT-23: 1 = G, 2 = S, 3 = D)** és az ESP32 modul lábai között. Ez semmilyen kockázattal nem jár.
 3. **Aktív, csak ha a 2. nem egyértelmű** (és az 1. teljesül): ideiglenes firmware, amely a jelölt GPIO-kat
    (4, 12–17, 21, 22, 25–27, 32, 33) **egyenként**, egymás után 2 s-ig 50%-os, 20 kHz-es PWM-mel hajtja. Közben
-   multiméterrel a Q1–Q4 gate-jén ~1,6 V (átlag) mérhető annál a lábnál, amelyik az adott gate-hez tartozik.
+   multiméterrel a Q1–Q4 gate-jén ≈1,6 V (átlag) mérhető annál a lábnál, amelyik az adott gate-hez tartozik.
 
 ---
 
@@ -762,8 +762,8 @@ számol, de a `motor_set()` ARMED nélkül csak eltárolja a parancsot, a PWM ki
   - **Anti-windup:** az integrátor ±0,05, a kimenet ±0,20 között van korlátozva. A `dt` a minták időbélyegéből
     jön. Ha a `dt` 20 ms-nál nagyobb (adatkiesés), az I-tag abban a lépésben nem integrál.
   - Az erősítések **kiinduló értékek** (Kp 0,004/°, Ki 0,002/(°·s), Kd 0,0008/(°/s)). Hangolni csak motorokkal lehet.
-  - Száraz futásban az integrátor is fut, hogy a telemetriában látszódjon. A lap ~−3°-os pitch-csel fekszik,
-    ezért az I-tag ~8 s alatt telítődik (u_pitch ≈ +0,062). Ez várt viselkedés.
+  - Száraz futásban az integrátor is fut, hogy a telemetriában látszódjon. A lap ≈−3°-os pitch-csel fekszik,
+    ezért az I-tag ≈8 s alatt telítődik (u_pitch ≈ +0,062). Ez várt viselkedés.
 - **Quad-X keverő:** `kitöltés_i = gáz + u_roll·sy_i − u_pitch·sx_i`, száraz módban 0,30-as demó gázzal.
   Előjelek (MPU tengelyek, jobbkéz-szabály): pozitív pitch = +x („orr”) lefelé, pozitív roll = +y (bal) oldal
   felfelé. Egy (x, y) helyen lévő motor nyomatéka `τx = y·F`, `τy = −x·F`. Ellenőrzés a mért adaton:
@@ -788,8 +788,8 @@ számol, de a `motor_set()` ARMED nélkül csak eltárolja a parancsot, a PWM ki
 **Mérés közben talált hiba: a soros kiírás blokkolta a szabályozó hurkot → naplózó taszk**
 
 Az első hardveres futás folyamatos STALE vészleállítást adott, a minták kora 25–51 ms volt. Ok: a konzol
-115200 baud-on **szinkron**. A ROM/VFS kiírás a 128 bájtos UART FIFO-ra vár (~87 µs/karakter), így egy 200
-karakteres 10 Hz-es sor ~17 ms-ig, az 1 Hz-es TIMING+PROC pár ~45 ms-ig fogja a *hívó* feldolgozó taszkot.
+115200 baud-on **szinkron**. A ROM/VFS kiírás a 128 bájtos UART FIFO-ra vár (≈87 µs/karakter), így egy 200
+karakteres 10 Hz-es sor ≈17 ms-ig, az 1 Hz-es TIMING+PROC pár ≈45 ms-ig fogja a *hívó* feldolgozó taszkot.
 Eddig ez nem látszott, mert a 256-os queue elnyelte, de a 20 ms-os frissességi feltétel már kimutatta.
 
 | változat (20–30 s futás, mozdulatlan lap) | STALE ESTOP | ctrl_step max | szűrő idő avg / max |
@@ -817,9 +817,9 @@ PROC n=500 | szűrő idő avg 8.38 max 45.75 us | PID+keverő n=500 min 3.86 avg
 | teljes `ctrl_step` (biztonsági ellenőrzés + PID + `motor_set` mutex) | – | – | 457 µs |
 | szűrő (összehasonlításként) | – | 8,79 µs | 460 µs |
 
-- A tiszta számítás ~4 µs, ez a 2000 µs-os periódus **0,2%-a**. A max értékek falióra-idők: tartalmazzák, ha
+- A tiszta számítás ≈4 µs, ez a 2000 µs-os periódus **0,2%-a**. A max értékek falióra-idők: tartalmazzák, ha
   közben megszakítás vagy magasabb prioritású taszk (Wi-Fi, prio 23) fut a Core 0-n. Tipikus ablakban 8–47 µs,
-  a legrosszabb ~0,46 ms. Ez a 20 ms-os STALE határhoz és a 2 ms-os periódushoz képest is bőven belefér.
+  a legrosszabb ≈0,46 ms. Ez a 20 ms-os STALE határhoz és a 2 ms-os periódushoz képest is bőven belefér.
 - 60 s alatt: 0 vészleállítás, log drop 0, IMU missed/drops 0, late 185 (≈3/s, Wi-Fi AP miatt, lásd 10. lépés).
 
 **Mérési eredmény – vészleállítás hibainjektálással** (ideiglenes kód, nem került commitba):
@@ -828,15 +828,15 @@ PROC n=500 | szűrő idő avg 8.38 max 45.75 us | PID+keverő n=500 min 3.86 avg
 |---|---|---|
 | 10–11 s: hamis dőlés 70° | `VÉSZLEÁLLÍTÁS (TILT): dőlés 70.0° > 60°` ugyanabban a mintában | M = 0, PWM = 0, PID n=0 a hiba alatt |
 | 11–12 s: hamis dőlés 57° | nincs kilépés (hiszterézis: 55° alatt szűnik meg) | ESTOP:TILT marad |
-| 12 s: dőlés vissza ~3° | `feltétel (TILT) megszűnt; ARMED KI marad` | PID újra fut, estop_count = 1 |
+| 12 s: dőlés vissza ≈3° | `feltétel (TILT) megszűnt; ARMED KI marad` | PID újra fut, estop_count = 1 |
 | 20,0–20,1 s: IMU nem küld mintát | `STALE: nincs friss IMU adat, kor 28.6 ms > 20 ms` | 20–30 ms-os ablakon belül; az első friss mintával megszűnik |
-| 25 s: feldolgozó 50 ms-ig áll | `STALE: ... kor 46.6 ms > 20 ms` az első késett mintán | a felgyűlt ~13 elavult mintán ESTOP-ban marad, utána kilép; a számláló csak 1-et lép |
+| 25 s: feldolgozó 50 ms-ig áll | `STALE: ... kor 46.6 ms > 20 ms` az első késett mintán | a felgyűlt ≈13 elavult mintán ESTOP-ban marad, utána kilép; a számláló csak 1-et lép |
 
-- Első változatban ESTOP alatt a `ctrl_step` max ~390 µs volt, mert az indokszöveget (float `snprintf`)
+- Első változatban ESTOP alatt a `ctrl_step` max ≈390 µs volt, mert az indokszöveget (float `snprintf`)
   **minden mintán** formáztuk. Javítás: szöveg csak állapotváltáskor. Utána ESTOP alatt max 40 µs.
-  Az állapotváltó lépés ~350 µs (formázás + sorba tétel), de ekkor a motorok már 0-n vannak
+  Az állapotváltó lépés ≈350 µs (formázás + sorba tétel), de ekkor a motorok már 0-n vannak
   (`motor_disarm` a naplózás előtt fut).
-- (A log időbélyegei ~0,47 s-mal az `esp_timer` mögött járnak: az injektálás 10,0 s-kor indult, a log 10467 ms-ot ír.)
+- (A log időbélyegei ≈0,47 s-mal az `esp_timer` mögött járnak: az injektálás 10,0 s-kor indult, a log 10467 ms-ot ír.)
 
 **Következő lépés / nyitott:** motorlábak azonosítása (14. lépés módszere), majd a motorhelyek és az x tengely
 ellenőrzése a keverőhöz. Élesítési folyamat (pl. csak vízszintes, nyugalmi helyzetből, nulla gázzal) és PID
@@ -859,13 +859,13 @@ nem indul. **Egyik lábon sincs kimenet.**
 - Vizsgált lábak: 2, 4, 12–17, 21, 22, 25–27, 32, 33. Kihagyva: flash (6–11), UART0 (1, 3), IMU SPI (5, 18, 19, 23),
   BOOT (0), és a csak-bemenet 34–39 (nincs belső felhúzójuk, gate-et sem hajthatnak).
 - **1. fázis (digitális, 3 kör):** lábanként olvasás pull nélkül, belső lehúzóval (200 µs), majd belső felhúzóval
-  5 µs és 50 µs után. A felhúzós ablak kritikus szakaszban fut, így pontosan ~50 µs, és utána a láb azonnal
+  5 µs és 50 µs után. A felhúzós ablak kritikus szakaszban fut, így pontosan ≈50 µs, és utána a láb azonnal
   lehúzóra vált. Értékelés: felhúzóval is 0 → külső lehúzó → gate-jelölt.
 - **2. fázis (ADC):** a jelöltek és két szabad referencialáb feszültsége belső felhúzóval (12 dB csillapítás,
   16 minta átlaga, gyári kalibráció). A Wi-Fi nem fut, ezért az ADC2 is használható. Ez megmutatja, hogy a 0 tényleg
-  ellenállásos osztóból jön-e: egy LED + ellenállás a nyitófeszültségét (~1,5–2,5 V) mutatná.
-- **Biztonság:** a gate-en ilyenkor ~0,77 V van, ez az AO3416 küszöbe (0,4–1,0 V) körül van. Ezért a felhúzó a
-  digitális körökben lábanként csak 50 µs-ig, az ADC-fázisban egyszer ~1 ms-ig van bekapcsolva. Akku nincs.
+  ellenállásos osztóból jön-e: egy LED + ellenállás a nyitófeszültségét (≈1,5–2,5 V) mutatná.
+- **Biztonság:** a gate-en ilyenkor ≈0,77 V van, ez az AO3416 küszöbe (0,4–1,0 V) körül van. Ezért a felhúzó a
+  digitális körökben lábanként csak 50 µs-ig, az ADC-fázisban egyszer ≈1 ms-ig van bekapcsolva. Akku nincs.
 
 **Mérési eredmény** (3 kör, mindhárom azonos):
 ```
@@ -875,8 +875,8 @@ I (4292) diag: GPIO12 (ADC2 ch5): lehúzóval  128 mV | felhúzóval  779 mV
 I (4302) diag: GPIO13 (ADC2 ch4): lehúzóval  128 mV | felhúzóval  774 mV
 I (4312) diag: GPIO14 (ADC2 ch6): lehúzóval  128 mV | felhúzóval  775 mV
 I (4332) diag: GPIO15 (ADC2 ch3): lehúzóval  128 mV | felhúzóval  768 mV
-I (4342) diag: GPIO4  (ADC2 ch0): lehúzóval  128 mV | felhúzóval 3122 mV (telítés, >~2,5 V)
-I (4352) diag: GPIO32 (ADC1 ch4): lehúzóval  142 mV | felhúzóval 3134 mV (telítés, >~2,5 V)
+I (4342) diag: GPIO4  (ADC2 ch0): lehúzóval  128 mV | felhúzóval 3122 mV (telítés, >≈2,5 V)
+I (4352) diag: GPIO32 (ADC1 ch4): lehúzóval  142 mV | felhúzóval 3134 mV (telítés, >≈2,5 V)
 ```
 | GPIO | pull nélkül | lehúzóval | felhúzóval 5 / 50 µs | ADC felhúzóval | értékelés |
 |---|---|---|---|---|---|
@@ -900,7 +900,7 @@ I (4352) diag: GPIO32 (ADC1 ch4): lehúzóval  142 mV | felhúzóval 3134 mV (te
   lehúzója egyben a strapping követelményét is teljesíti (reset alatt alacsony → 3,3 V-os flash).
 - A **GPIO2** is strapping láb (letöltő módhoz alacsonynak/lebegőnek kell lennie), ezért ott is szokás lehúzót tenni.
   Ugyanez a jel lehetne egy LED-et kapcsoló tranzisztor bázisa/gate-je is. Az ADC alapján a GPIO2-n **nem
-  közvetlenül egy LED** van, hanem ugyanolyan ~10 kΩ-os ellenállás, mint a másik négyen.
+  közvetlenül egy LED** van, hanem ugyanolyan ≈10 kΩ-os ellenállás, mint a másik négyen.
 - **Szoftverből nem dönthető el**, melyik 4 az 5 közül a motor. Erős hipotézis: **motorok = GPIO12, 13, 14, 15,
   GPIO2 = LED/strapping.**
 - **⚠ Biztonsági következmény:** a normál firmware LED taszkja (6. lépés) a GPIO2-t **push-pull kimenetként**
@@ -964,7 +964,7 @@ I (4352) diag: GPIO32 (ADC1 ch4): lehúzóval  142 mV | felhúzóval 3134 mV (te
 
 ### 1. Motorlábak – a felhasználó megerősítése
 
-- A normál firmware-rel a lapon a **kék D2 LED** lassan (~1 Hz) villog → **a GPIO2 a fejlesztőkártya saját LED-je,
+- A normál firmware-rel a lapon a **kék D2 LED** lassan (≈1 Hz) villog → **a GPIO2 a fejlesztőkártya saját LED-je,
   nem motor.** A 16. lépésben mért 10 kΩ-os lehúzó a GPIO2 strapping szerepéhez tartozik.
 - Ezzel a 16. lépés biztonsági kérdése lezárult: a heartbeat és a korábbi LEDC önteszt a LED-et hajtotta, nem
   motor-gate-et.
@@ -982,7 +982,7 @@ adhatott (a gyakorlatban a 2 ms-os periódus miatt nem fordult elő).
 **Mit csinál a változás:**
 - `static _Atomic uint32_t s_isr_t32`: az ISR az `esp_timer_get_time()` alsó 32 bitjét írja
   (`atomic_store_explicit`, relaxed), a taszk `atomic_load_explicit`-tel olvassa.
-  Latencia: `(int32_t)((uint32_t)most − s_isr_t32)`; az előjel nélküli különbség a ~71,6 percenkénti
+  Latencia: `(int32_t)((uint32_t)most − s_isr_t32)`; az előjel nélküli különbség a ≈71,6 percenkénti
   átfordulásnál is helyes.
 - **Disassembly-vel ellenőrizve:** az `on_alarm` ISR-ben az írás egyetlen `memw` + `s32i.n` (korábban két `s32i`).
   A relaxed sorrend elég, mert az időbélyeg és az ébresztés közti sorrendet a `vTaskNotifyGiveFromISR` kernelhívás
@@ -1008,7 +1008,7 @@ azonos körülmények közti futásával):
 | vészleállítás / LED hiba | 0 / 0 | 0 / 0 |
 | PID+keverő átl | 4,00 µs | 3,97 µs |
 
-- **Nem romlott:** a latencia ~0,9 µs-mal csökkent (egy tárolással kevesebb az ISR-ben, és egy 32 bites olvasás a
+- **Nem romlott:** a latencia ≈0,9 µs-mal csökkent (egy tárolással kevesebb az ISR-ben, és egy 32 bites olvasás a
   taszkban). Az eltérések nem nőttek.
 - A `late` 4,1 → 5,3/s változása a Wi-Fi beacon-forgalom futásonkénti szórásán belül van (korábbi Wi-Fi-s mérések:
   2,5/s – 10. lépés, 4,1/s – 15. lépés). A > 100 µs-os események száma mindkét esetben 0.
@@ -1041,7 +1041,7 @@ timer ISR is késik (7. lépés: 250–880 µs).
     `vTaskGetInfo(h, …, pdFALSE, eReady)` (rövid zár, stack-vizsgálat nélkül) és `uxTaskGetStackHighWaterMark2`
     (zár nélkül; a forrás szerint nincs benne kritikus szakasz).
 - Kimenet: táblázat a soros naplóba (a sysmon maga írja ki, prio 1), és `sys` telemetriacsomag (kompakt tömbök,
-  ~800 B, egy datagram). A `telemetry_plot.py` kiírja, a `--stats N` kapcsolóval kérni is tud.
+  ≈800 B, egy datagram). A `telemetry_plot.py` kiírja, a `--stats N` kapcsolóval kérni is tud.
 - `tools/meres_5perc.py`: a soros naplót (időbélyeggel) és a telemetriát egyszerre rögzíti, majd Markdown
   összesítő táblát készít. Mivel macOS + CH340 alatt a port megnyitása a DTR/RTS tiltása ellenére is reseteli
   a lapot, megvárja az első telemetriacsomagot és +15 s-ot, és csak onnan számítja a mérési ablakot (`_meta.json`).
@@ -1102,7 +1102,7 @@ ablakai külön):
 | ipc1 | 1 | 24 | 0,08 | 0,32 | 532 B |
 
 - **Core 0: 13,7%, Core 1: 3,8%** terhelés. A legnagyobb tétel a naplózó taszk (6,5%): a szinkron konzol a UART
-  FIFO-ra várva pörög, de prio 2-n bármi megelőzi. Az IMU taszk 3,7% (~74 µs/minta).
+  FIFO-ra várva pörög, de prio 2-n bármi megelőzi. Az IMU taszk 3,7% (≈74 µs/minta).
 - Minden saját taszkban ≥ 1,9 KB szabad stack van. A sysmon stackje 2,1 KB tartalékkal fut (4096 B-ból); a nagy
   struktúrák statikusak.
 
@@ -1176,8 +1176,8 @@ ablak 18 s-mal a boot után kezdődött (299 IMU ablak, 30 CPU-lekérdezés). A 
   lecsengett. A mérés alatt jöttek, de **nem** a normál, folyamatos futáshoz kötődnek, hanem a laptop
   **le- és újracsatlakozásához** (lásd 2. pont).
 - **Mechanizmus:** a Wi-Fi meghajtó (`wifi` taszk, prio 23) és a mi esemény-handlerünk (`sys_evt`, prio 20) a Core
-  0-n **szinkron** módon ír a soros konzolra. 115200 baud-on egy ilyen 5–6 soros sorozat (~250–350 karakter)
-  ~20–30 ms-ig foglalja a CPU-t, miközben a UART FIFO-ra vár. Ezalatt a feldolgozó (prio 5) nem fut, a queue-ban a
+  0-n **szinkron** módon ír a soros konzolra. 115200 baud-on egy ilyen 5–6 soros sorozat (≈250–350 karakter)
+  ≈20–30 ms-ig foglalja a CPU-t, miközben a UART FIFO-ra vár. Ezalatt a feldolgozó (prio 5) nem fut, a queue-ban a
   minták 20 ms-nál öregebbek lesznek → STALE. A vészleállítás tehát helyesen működött: valóban nem volt friss adat a
   szabályozónál, de az ok elkerülhető.
 - **A 8,3 ms-os szűrő- és 3,4 ms-os PID-maximum nem függ össze vele:** ezek +277,7 s-nál, illetve +193,6 s-nál
@@ -1192,7 +1192,7 @@ ablak 18 s-mal a boot után kezdődött (299 IMU ablak, 30 CPU-lekérdezés). A 
      sorok eltűnnek;
    - a saját Wi-Fi esemény-handler (`sys_evt`, prio 20) `ESP_LOG` helyett a naplózó taszkon át ír (`log_eventf`).
    - Várható hatás: a le-/újracsatlakozás nem foglalja 20 ms-nál tovább a Core 0-t.
-2. **A szabályozó leválasztása a Wi-Fi magjáról:** a feldolgozó (szűrő + PID, ~5% CPU) átköltöztetése a **Core 1**-re,
+2. **A szabályozó leválasztása a Wi-Fi magjáról:** a feldolgozó (szűrő + PID, ≈5% CPU) átköltöztetése a **Core 1**-re,
    az IMU alá (pl. prio 15). A Core 1 jelenleg 3,7%-on van. Így a 1–8 ms-os Wi-Fi kiszorítás és bármilyen Core 0-s
    naplózás sem érné el a szabályozót. A queue és a mailboxok magok között is működnek; a hatást (IMU latencia,
    PID idő) mérni kell.
@@ -1224,7 +1224,7 @@ ablak 18 s-mal a boot után kezdődött (299 IMU ablak, 30 CPU-lekérdezés). A 
 
 **Miért:** a 20. lépés két STALE vészleállítását a laptop le-/újracsatlakozásakor a magas prioritású taszkok
 **szinkron** soros naplózása okozta (`wifi` prio 23, `sys_evt` prio 20, `tcpip` prio 18 a Core 0-n): 5–6 sor
-~20–30 ms-ig kiszorította a feldolgozót (prio 5).
+≈20–30 ms-ig kiszorította a feldolgozót (prio 5).
 
 **Változások:**
 - `log_postf(tag, level, fmt, ...)`: általános, nem blokkoló naplósor tetszőleges taggel és szinttel. A szöveg a
@@ -1237,7 +1237,7 @@ ablak 18 s-mal a boot után kezdődött (299 IMU ablak, 30 CPU-lekérdezés). A 
   eltűnnek; a meghajtó figyelmeztetései és hibái megmaradnak.
 - `motor.c`: a `motor_disarm` „ARMED KI” sora is a naplózó taszkon át megy (a vészleállításkor a szabályozó
   hurokból hívódik; most ARMED tiltva, ezért gyakorlatilag nem fut, de így nem is blokkolhat).
-- `CONFIG_LWIP_TCPIP_TASK_STACK_SIZE` 3072 → **4096** B (a `sdkconfig.defaults`-ba is). Ára 1 KB heap a ~310 KB
+- `CONFIG_LWIP_TCPIP_TASK_STACK_SIZE` 3072 → **4096** B (a `sdkconfig.defaults`-ba is). Ára 1 KB heap a ≈310 KB
   szabad DRAM-ból, elhanyagolható. Ok: a 20. lépésben kliens mellett a min. szabad stack 1992 B volt.
 
 **Ellenőrző mérés (kliens nélkül, 40 s, 500 Hz, Wi-Fi be):**
@@ -1297,7 +1297,7 @@ A laptop 3-szor csatlakozott le és vissza. A naplóban (időpont a mérés kezd
 **Mellékmegfigyelés – boot közbeni WARN-áradat és 33 eldobott minta:** a mérés indításakor a soros port resetelte a
 lapot, a laptop pedig még a régi kapcsolatot használta. Az AP 1,06–1,54 s között **85 db**
 `W wifi:no need to send deauth when softap is sending deauth` sort írt **szinkron**, a `wifi` taszkból (prio 23):
-~5 kB ≈ 0,45 s, amíg a Core 0 foglalt. Közben a 256 mélységű IMU-sor megtelt → **33 minta eldobva** (drops 33 a
+≈5 kB ≈ 0,45 s, amíg a Core 0 foglalt. Közben a 256 mélységű IMU-sor megtelt → **33 minta eldobva** (drops 33 a
 boot óta, a mérési ablakban 0). Ez a giroszkóp kalibrációja alatt volt, még a szabályozó indulása előtt (a
 kalibráció átlagol, ezért nem hamisult meg). A WARN szint a felhasználó kérése; a 2. feladat után a feldolgozó
 a Core 1-en van, ott ez sem érinti. Ha mégis zavarna: `wifi` → `ESP_LOG_ERROR`.
@@ -1363,7 +1363,7 @@ utáni 8 s kihagyva):
 (`tools/meres_22*`, a felhasználó futtatta: 120 s, Wi-Fi kliens, le- és visszacsatlakozással.)
 
 **Döntés: alapértelmezés a Core 1, prio 15** (a kliensmérés megerősítette). Kliens mellett a `ctrl_step` max
-15,4 ms → 51 µs, a STALE-tartalék ~4,6 ms → ~19,9 ms. Indoklás:
+15,4 ms → 51 µs, a STALE-tartalék ≈4,6 ms → ≈19,9 ms. Indoklás:
 1. A szabályozó hurok az egyetlen időkritikus fogyasztó; a Core 1-en semmi sem előzheti meg, ami nem a mintavételhez
    tartozik. A Wi-Fi meghajtó (prio 23), az lwIP és a naplózás a Core 0-n marad.
 2. A minta kora 12-szer kisebb, és ami fontosabb: nem függ a Wi-Fi forgalomtól. A STALE vészleállítás így valódi
@@ -1380,7 +1380,7 @@ utáni 8 s kihagyva):
 **Mit csinál:**
 - `CONFIG_DEMO_MODE` (Kconfig, **alapból KI**; a bemutatóhoz a `sdkconfig`-ban most be van kapcsolva). Bekapcsolva
   egy `stress` taszk indul a Core 1-en, amely parancsra terhel:
-  - `STRESS_LOW`: prio 10 (az IMU (20) és a feldolgozó (15) alatt), 9 ms busy-wait + 1 tick alvás (~90%, az IDLE1
+  - `STRESS_LOW`: prio 10 (az IMU (20) és a feldolgozó (15) alatt), 9 ms busy-wait + 1 tick alvás (≈90%, az IDLE1
     is fut, így a task watchdog nem jelez).
   - `STRESS_HIGH`: kb. 10 ms-onként véletlen fázis (0–2 ms várakozás prio 10-en), majd **1,5 ms busy-wait prio
     21-en** (`vTaskPrioritySet`), utána vissza prio 10-re. A véletlen fázis miatt a blokk a 2 ms-os IMU-mintákat
@@ -1402,7 +1402,7 @@ utáni 8 s kihagyva):
 |---|---|---|---|---|---|---|---|---|
 | nincs terhelés (OFF) | 12 | −21 / +21 µs | 3,1/s | 13,0 / 34 µs | 0 | 99 µs | 52 µs | 6,2–7,3 % |
 | STRESS_LOW | 9 | −21 / +21 µs | 3,2/s | 13,0 / 34 µs | 0 | 100 µs | 54 µs | **91,7 %** (stress 85%) |
-| STRESS_HIGH | 14 | **−1512 / +1512 µs** | **153/s** | **124 / 1523 µs** | 0 | 104 µs | 58 µs | ~20 % |
+| STRESS_HIGH | 14 | **−1512 / +1512 µs** | **153/s** | **124 / 1523 µs** | 0 | 104 µs | 58 µs | ≈20 % |
 
 - **LOW:** az IMU időzítése bitre ugyanaz, mint terhelés nélkül, pedig a Core 1 92%-on fut. A prioritásos preemptív
   ütemezés pontosan ezt garantálja.
@@ -1595,6 +1595,26 @@ A takarítás új commitban történt, a történet megmaradt.
   commitban (a szerző a GitHub noreply címe). A teljes történet és a `fejlesztes-teljes` tag a privát
   `drone-rtos-esp32` repóban maradt.
 - Firmware nem változott; nem flashelve.
+
+---
+
+## 2026-12-11 – 29. lépés: beadandó PDF (Mermaid → SVG, md-to-pdf)
+
+**Fájlok:** `docs/img/abra1–3.mmd` + `.svg`, `docs/img/mermaid-config.json`, `docs/img/pdf.css`,
+`docs/beadando.md`, `docs/Fonyodi_Mate_BeagyII_drone_rtos.pdf`; a `~szám` → `≈szám` csere a Markdown-fájlokban.
+
+- A 3 ábra forrása külön `.mmd` fájlba került, és át lett rendezve, hogy egy A4-es oldalra férjen: architektúra
+  (TB, a közös állapot középen, 987×1405), indítás (`app_main` + a proc és a telem taszk egymás mellett,
+  1090×1135), egy minta útja (az ISR/imu és a proc két oszlopban, 1145×1008). Renderelés:
+  `mmdc -i abraN.mmd -o abraN.svg -t default -b white -c mermaid-config.json` (sortörés 260 px).
+- A `beadando.md`-ben a Mermaid-blokkok helyén a képek vannak.
+- PDF: `md-to-pdf beadando.md --stylesheet img/pdf.css --document-title "…" --pdf-options '{"format":"A4","margin":…20mm…}'`,
+  11 pt, ábra/táblázat/kód nem törik, a cím és a bevezető mondat nem szakad el attól, amit bevezet.
+  **10 oldal.**
+- **Talált hiba:** a `~13 µs … ~40 µs` párokat a Markdown (GFM, a GitHub is) áthúzásként jelenítette meg.
+  Javítás: minden szám előtti egyes `~` → `≈` (README, docs, DEVLOG).
+- Eszközök: hordozható Node a scratchpadben (a rendszerre semmi nem települt), `@mermaid-js/mermaid-cli`,
+  `md-to-pdf`. Firmware nem változott; nem flashelve.
 
 ---
 
